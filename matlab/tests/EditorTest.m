@@ -153,6 +153,28 @@ classdef EditorTest < matlab.uitest.TestCase
             tc.verifyEqual(app.FontSize, 10);
         end
 
+        function theToolbarButtonsAlwaysFit(tc)
+            app = tc.App;
+            app.setLayout([229 900]);                       % too narrow for the buttons at their own widths
+            tc.verifyEqual(app.Toolbar.ColumnWidth, {'10x', '10x', '10x', '10x', '7x', '7x', 0});
+            app.setLayout([900 500]);
+            tc.verifyEqual(app.Toolbar.ColumnWidth, {100, 100, 100, 100, 70, 70, '1x'});
+            app.setLayout();                                % the real window
+            drawnow;
+            inner = app.Toolbar.InnerPosition(3);
+            buttons = [struct2cell(app.ToolButtons); {app.UndoButton; app.RedoButton}];
+            tc.verifyNumElements(buttons, 6);
+            for k = 1:numel(buttons)
+                edge = buttons{k}.Position(1) + buttons{k}.Position(3);
+                tc.verifyLessThanOrEqual(edge, inner + 1, buttons{k}.Text);
+            end
+            tc.verifyEqual(app.ToolButtons.rod.Tooltip, ...
+                'Click a ringed node, then a second one or an empty spot, to join them.');
+            tc.verifyEqual(app.RedoButton.Tooltip, 'Redo');
+            tc.press(app.ToolButtons.delete);
+            tc.verifyEqual(app.Tool, 'delete');
+        end
+
         function theTrussPlotHasOneScale(tc)
             % The drawing is fitted to the plot's size in pixels, at start-up and after the
             % plots were rearranged.
@@ -274,6 +296,74 @@ classdef EditorTest < matlab.uitest.TestCase
             tc.verifyTrue(app.Solution.ok);
         end
 
+        function duringADragTheViewKeysLegendAndTablesAreHeld(tc)
+            delete(tc.App);
+            tc.App = EditorProbe();
+            app = tc.App;
+            drawnow;
+            xLimits = app.TrussAxes.XLim;
+            yLimits = app.TrussAxes.YLim;
+            data = app.RodTable.Data;
+            app.Watch = true;
+            app.During = @() tc.pressDeleteWhileANodeIsHeld(app);
+            tc.drag(app.TrussAxes, [0 1], [0.4 1.2]);       % node A
+            app.Watch = false;
+            rows = app.Rows([app.Rows.dragging]);
+            tc.verifyGreaterThanOrEqual(numel(rows), 2);
+            for k = 1:numel(rows)
+                tc.verifyTrue(rows(k).frozen);
+                % The view is held still: exactly through the drag, and to within rounding of where
+                % it was before (the press redraws the plot once before the node moves)
+                tc.verifyEqual([rows(k).xlim, rows(k).ylim], [rows(1).xlim, rows(1).ylim]);
+                tc.verifyEqual(rows(k).xlim, xLimits, 'RelTol', 1e-6);
+                tc.verifyEqual(rows(k).ylim, yLimits, 'RelTol', 1e-6);
+                tc.verifyFalse(rows(k).legend);             % the legend is left out
+                tc.verifyEqual(rows(k).data, data);         % and the tables are not refilled
+            end
+            tc.verifySize(app.T.nodes, [4 1]);              % the Delete key did nothing
+            tc.verifyNumElements(app.UndoStack, 1);
+            tc.verifyNotEmpty(app.TrussAxes.Legend);        % after the drag: the legend is back
+            tc.verifyNotEqual(app.RodTable.Data, data);     % and the tables were refilled
+        end
+
+        function aDragInterruptedByAPresetEndsCleanly(tc)
+            delete(tc.App);
+            tc.App = EditorProbe();
+            app = tc.App;
+            app.Watch = true;
+            app.During = @() tc.loadAPresetDuringADrag(app);
+            tc.drag(app.TrussAxes, [0 1], [0.4 1.2]);       % node A
+            app.Watch = false;
+            tc.verifyEmpty(app.During);                     % the preset was loaded during the drag
+            tc.verifyEmpty(app.Drag);
+            tc.verifyEmpty(app.FrozenView);
+            bracket = truss.twoRodBracket();
+            tc.verifySize(app.T.nodes, size(bracket.nodes));
+            tc.verifyFalse(any(arrayfun(@(n) isempty(n.X), app.T.nodes)));
+            tc.verifyEqual(app.T, bracket);
+            app.requestUpdate();
+            tc.verifyTrue(app.Solution.ok);
+        end
+
+        function aTypedValueConfirmedByAClickReachesItsNode(tc)
+            % A value typed in the Selection card and confirmed by a click on another node
+            % arrives after that click, and must still change the node it was typed for.
+            delete(tc.App);
+            tc.App = EditorProbe();
+            app = tc.App;
+            tc.assertEqual({app.SelKind, app.SelIndex}, {'node', 1});
+            drawnow;                                        % let the window settle before typing
+            app.XField.Value = 1.5;                         % typed for node A, not yet confirmed
+            app.After = @() tc.confirmTheTypedValue(app);   % the value event waiting behind the click
+            tc.click(0, -1);                                % node B
+            tc.verifyEmpty(app.After);
+            tc.verifyEqual([app.T.nodes(1).X, app.T.nodes(1).Y], [1.5 0]);
+            tc.verifyEqual([app.T.nodes(2).X, app.T.nodes(2).Y], [0 -1]);
+            tc.verifyEqual({app.SelKind, app.SelIndex}, {'node', 2});
+            tc.verifyEqual(app.NodeTitle.Text, 'Node B');
+            tc.verifyEqual([app.XField.Value, app.YField.Value], [0 -1]);
+        end
+
         % ---------------------------------------------------------- selecting, and the Selection card
 
         function theSelectionCardStartsOnNodeA(tc)
@@ -349,6 +439,32 @@ classdef EditorTest < matlab.uitest.TestCase
             tc.verifyEqual([app.T.nodes(1).X, app.T.nodes(1).Y], [1.5 0.25]);
             tc.verifyNumElements(app.UndoStack, 2);
             tc.verifyEqual({app.SelKind, app.SelIndex}, {'node', 1});
+        end
+
+        function theRowsOfTheRodTableTakeTheColourOfTheirState(tc)
+            app = tc.App;
+            p = trussui.palette();
+            styles = app.RodTable.StyleConfigurations;
+            expected = {p.tension, p.tension, p.compression};      % rods 1 and 2 pull, rod 3 pushes
+            for row = 1:3
+                colours = {};
+                for k = 1:height(styles)
+                    if styles.Target(k) == 'row' && ismember(row, styles.TargetIndex{k})
+                        colours{end + 1} = styles.Style(k).FontColor; %#ok<AGROW>
+                    end
+                end
+                tc.verifyEqual(colours, expected(row), sprintf('row %d', row));
+            end
+        end
+
+        function aPositionThatIsNotANumberIsRefused(tc)
+            app = tc.App;
+            app.XField.Value = Inf;
+            app.positionTyped();
+            tc.verifyEqual([app.T.nodes(1).X, app.T.nodes(1).Y], [1 0]);
+            tc.verifyEqual([app.XField.Value, app.YField.Value], [1 0]);
+            tc.verifyEmpty(app.UndoStack);
+            tc.verifyTrue(app.HandoutLive);
         end
 
         function aNodeCannotBeTypedOntoAnother(tc)
@@ -753,6 +869,31 @@ classdef EditorTest < matlab.uitest.TestCase
         function click(tc, X, Y, varargin)
             % Click the truss plot at (X, Y) in m. The plot has Y across and X down.
             tc.press(tc.App.TrussAxes, [Y X], varargin{:});
+        end
+
+        function pressDeleteWhileANodeIsHeld(~, app)
+            % The Delete key, pressed at every update while a node is pressed or dragged
+            if ~isempty(app.Drag)
+                app.keyPressed('delete', {});
+            end
+        end
+
+        function loadAPresetDuringADrag(~, app)
+            % Load a preset once, at the first update while a node is dragged
+            if app.dragging()
+                app.During = [];
+                app.loadPreset('Two-rod bracket');
+            end
+        end
+
+        function confirmTheTypedValue(tc, app)
+            % The value event that waited behind the click on node B. An update before that
+            % click (the window settling) passes it on to the next one.
+            if isequal({app.SelKind, app.SelIndex}, {'node', 2})
+                app.positionTyped();
+            else
+                app.After = @() tc.confirmTheTypedValue(app);
+            end
         end
     end
 end

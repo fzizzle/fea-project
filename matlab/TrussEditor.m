@@ -41,6 +41,7 @@ classdef TrussEditor < handle
         Figure
         Sidebar
         PlotGrid
+        Toolbar
         TrussAxes
         SweepPanel
         SweepAxes
@@ -95,6 +96,7 @@ classdef TrussEditor < handle
         TableStates = {}
         ShownPanel = '?'                % which part of the Selection card is showing: '', 'node' or 'rod'
         InspectedName = ''              % the node the Selection card's boxes were last filled for
+        ToolbarFit = ''                 % how the toolbar's columns are set: 'fixed' or 'shared'
     end
 
     methods
@@ -132,6 +134,13 @@ classdef TrussEditor < handle
                     app.Pending = false;
                     app.refresh();
                     drawnow limitrate
+                    if isvalid(app.Figure)
+                        % A value typed in the Selection card and confirmed by a click on the
+                        % plot arrives after that click. The card is refilled only here, after
+                        % the waiting events have run, so the value still finds its node.
+                        app.catchUp();
+                        app.showInspector();
+                    end
                     if isvalid(app.Figure) && ~app.Pending && extra < 3
                         % The requests have stopped. The drawing was fitted to the truss plot's
                         % size in pixels. The layout, the title and the axis labels can change
@@ -158,7 +167,6 @@ classdef TrussEditor < handle
                 app.showResults();
             end
             app.showStatus();
-            app.showInspector();
         end
 
         function solveNow(app)
@@ -354,6 +362,20 @@ classdef TrussEditor < handle
             if nargin < 2
                 area = app.Figure.Position(3:4) - [354 92];     % without the sidebar, toolbar and status line
             end
+            % The six toolbar buttons need 564 px. In a narrower window they share the bar in the
+            % same proportions and the hint gets no room. The bar is as wide as the plot area.
+            fit = 'fixed';
+            if area(1) < 564
+                fit = 'shared';
+            end
+            if ~strcmp(fit, app.ToolbarFit)
+                app.ToolbarFit = fit;
+                if strcmp(fit, 'fixed')
+                    app.Toolbar.ColumnWidth = {100, 100, 100, 100, 70, 70, '1x'};
+                else
+                    app.Toolbar.ColumnWidth = {'10x', '10x', '10x', '10x', '7x', '7x', 0};
+                end
+            end
             shape = 'tall';
             if area(1) >= 1.25 * area(2)
                 shape = 'wide';
@@ -417,6 +439,8 @@ classdef TrussEditor < handle
             app.Tool = tool;
             app.RodStart = 0;
             app.Hover = 0;
+            app.Drag = [];
+            app.FrozenView = [];
             app.requestUpdate();
         end
 
@@ -453,6 +477,8 @@ classdef TrussEditor < handle
             if ~inside
                 return
             end
+            app.Drag = [];              % a drag whose release never came ends here
+            app.FrozenView = [];
             if strcmp(app.Figure.SelectionType, 'alt')      % a right click cancels a rod that was started
                 app.RodStart = 0;
                 app.requestUpdate();
@@ -468,6 +494,10 @@ classdef TrussEditor < handle
                     if strcmp(kind, 'node')
                         node = app.T.nodes(index);
                         app.Drag = struct('node', index, 'start', [node.X, node.Y], 'press', point, 'moved', false);
+                        % Hold the view from the press: if it moved before the release (a value
+                        % typed in the Selection card lands after this click), the mouse would
+                        % point at another spot and the click would become a drag.
+                        app.FrozenView = app.ViewLimits;
                     end
 
                 case 'node'
@@ -526,25 +556,35 @@ classdef TrussEditor < handle
             if ~inside
                 return
             end
+            cursor = app.Cursor;
             app.Cursor = app.snapped(point);
             if ~isempty(app.Drag)
-                app.dragTo(point);
+                if app.dragTo(point)
+                    app.requestUpdate();
+                end
             elseif strcmp(app.Tool, 'rod')
                 [kind, index] = app.pickAt(point);
                 hover = 0;
                 if strcmp(kind, 'node')
                     hover = index;
                 end
-                if hover ~= app.Hover || app.RodStart > 0
+                if hover ~= app.Hover || (app.RodStart > 0 && ~isequal(cursor, app.Cursor))
                     app.Hover = hover;
                     app.requestUpdate();    % the dashed line and the hover ring follow the mouse
                 end
             end
         end
 
-        function dragTo(app, point)
-            % Move the pressed node with the mouse
+        function changed = dragTo(app, point)
+            % Move the pressed node with the mouse. True when anything changed, so that the
+            % caller asks for an update only then.
+            changed = false;
             drag = app.Drag;
+            if drag.node > numel(app.T.nodes)  % the truss was replaced under the drag
+                app.Drag = [];
+                app.FrozenView = [];
+                return
+            end
             if ~drag.moved
                 if norm(point - drag.press) < 4 * app.MetresPerPixel
                     return                  % a click, not a drag
@@ -553,13 +593,16 @@ classdef TrussEditor < handle
                 app.checkpoint();
                 app.geometryEdited();
                 app.FrozenView = app.ViewLimits;
+                changed = true;
             end
             spot = app.snapped(drag.start + point - drag.press);
-            if truss.nodeAt(app.T, spot(1), spot(2)) == 0   % two nodes may not share a point
+            node = app.T.nodes(drag.node);
+            if ~isequal(spot, [node.X, node.Y]) && ...
+                    truss.nodeAt(app.T, spot(1), spot(2)) == 0  % two nodes may not share a point
                 app.T.nodes(drag.node).X = spot(1);
                 app.T.nodes(drag.node).Y = spot(2);
+                changed = true;
             end
-            app.requestUpdate();
         end
 
         function released(app)
@@ -572,7 +615,7 @@ classdef TrussEditor < handle
             end
             app.Drag = [];
             app.FrozenView = [];
-            app.requestUpdate();
+            app.requestUpdate();            % one update, which also refills the tables
         end
 
         function spot = snapped(app, point)
@@ -661,7 +704,12 @@ classdef TrussEditor < handle
             if isequal(name, 0)
                 return
             end
-            app.saveFile(fullfile(folder, name));
+            path = fullfile(folder, name);
+            [~, ~, extension] = fileparts(path);
+            if isempty(extension)
+                path = [path '.json'];
+            end
+            app.saveFile(path);
         end
 
         function saveFile(app, path)
@@ -677,8 +725,7 @@ classdef TrussEditor < handle
             % Start again from nothing, keeping the material
             app.checkpoint();
             app.T = truss.empty(app.T.E, app.T.S);
-            app.SelKind = '';
-            app.SelIndex = 0;
+            app.resetEditing();
             app.geometryEdited();
             app.setTool('rod');         % the first thing to do is to draw a rod; this also redraws
         end
@@ -798,6 +845,11 @@ classdef TrussEditor < handle
             X = app.XField.Value;
             Y = app.YField.Value;
             current = app.T.nodes(node);
+            if ~isfinite(X) || ~isfinite(Y)    % a box can hand over Inf or NaN
+                app.XField.Value = current.X;
+                app.YField.Value = current.Y;
+                return
+            end
             if (X ~= current.X || Y ~= current.Y) && truss.nodeAt(app.T, X, Y) == 0   % two nodes may not share a point
                 app.checkpoint();
                 app.T.nodes(node).X = X;
@@ -823,6 +875,8 @@ classdef TrussEditor < handle
             app.SelKind = '';
             app.SelIndex = 0;
             app.RodStart = 0;
+            app.Drag = [];
+            app.FrozenView = [];
             app.geometryEdited();
             app.requestUpdate();
         end
@@ -852,9 +906,7 @@ classdef TrussEditor < handle
             app.ThetaSlider.Value = state.theta;
             app.PresetName = state.preset;
             app.HandoutLive = state.live;
-            app.SelKind = '';
-            app.SelIndex = 0;
-            app.RodStart = 0;
+            app.resetEditing();
             app.requestUpdate();
         end
 
@@ -896,15 +948,13 @@ classdef TrussEditor < handle
             app.PresetName = name;
             app.T = makers{strcmp(names, name)}();
             app.HandoutLive = strcmp(name, names{1});
-            app.SelKind = '';
-            app.SelIndex = 0;
+            app.resetEditing();
             if app.HandoutLive
                 app.LSlider.Value = 1;
                 app.ThetaSlider.Value = 45;
                 app.SelKind = 'node';
                 app.SelIndex = 1;
             end
-            app.RodStart = 0;
             app.CurrentFile = '';
             app.fitDeformationScale();
             app.requestUpdate();
@@ -914,9 +964,7 @@ classdef TrussEditor < handle
             % Replace the truss by one that does not come from a preset (a file, or a test)
             app.checkpoint();
             app.T = t;
-            app.SelKind = '';
-            app.SelIndex = 0;
-            app.RodStart = 0;
+            app.resetEditing();
             app.geometryEdited();
             app.fitDeformationScale();
             app.requestUpdate();
@@ -978,6 +1026,16 @@ classdef TrussEditor < handle
     end
 
     methods (Access = private)
+        function resetEditing(app)
+            % The whole truss was replaced: nothing stays selected, started, hovered or dragged
+            app.SelKind = '';
+            app.SelIndex = 0;
+            app.RodStart = 0;
+            app.Hover = 0;
+            app.Drag = [];
+            app.FrozenView = [];
+        end
+
         % ------------------------------------------------------------ building the window
 
         function buildWindow(app)
@@ -1162,16 +1220,17 @@ classdef TrussEditor < handle
             bar.Padding = [0 0 0 0];
             bar.ColumnSpacing = 4;
             bar.BackgroundColor = p.ground;
-            bar.Scrollable = 'on';                  % a narrow window scrolls the toolbar instead of cutting it off
+            app.Toolbar = bar;                      % setLayout fits its columns to the window
             list = trussui.tools();
             for k = 1:size(list, 1)
                 key = list{k, 1};
+                % A narrow window clips the text of a button: the tooltip says what the tool does
                 app.ToolButtons.(key) = uibutton(bar, 'state', ...
-                    'Text', sprintf('%s  %s', list{k, 2}, upper(list{k, 3})), ...
+                    'Text', sprintf('%s  %s', list{k, 2}, upper(list{k, 3})), 'Tooltip', list{k, 4}, ...
                     'ValueChangedFcn', @(~, ~) app.setTool(key));
             end
-            app.UndoButton = uibutton(bar, 'Text', 'Undo', 'ButtonPushedFcn', @(~, ~) app.undo());
-            app.RedoButton = uibutton(bar, 'Text', 'Redo', 'ButtonPushedFcn', @(~, ~) app.redo());
+            app.UndoButton = uibutton(bar, 'Text', 'Undo', 'Tooltip', 'Undo', 'ButtonPushedFcn', @(~, ~) app.undo());
+            app.RedoButton = uibutton(bar, 'Text', 'Redo', 'Tooltip', 'Redo', 'ButtonPushedFcn', @(~, ~) app.redo());
             app.HintLabel = uilabel(bar, 'HorizontalAlignment', 'right', 'FontColor', p.soft);
 
             % ---- plots: the truss, and the rod forces against the load direction
