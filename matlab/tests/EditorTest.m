@@ -273,5 +273,159 @@ classdef EditorTest < matlab.uitest.TestCase
             tc.verifyGreaterThanOrEqual(app.Count - before, 1);
             tc.verifyTrue(app.Solution.ok);
         end
+
+        % ---------------------------------------------------------- selecting, and the Selection card
+
+        function theSelectionCardStartsOnNodeA(tc)
+            app = tc.App;
+            p = trussui.palette();
+            tc.verifyEqual(char(app.NodeGrid.Visible), 'on');
+            tc.verifyEqual(char(app.RodGrid.Visible), 'off');
+            tc.verifyEqual(char(app.EmptyLabel.Visible), 'off');
+            tc.verifyEqual(app.NodeTitle.Text, 'Node A');
+            tc.verifyEqual([app.XField.Value, app.YField.Value], [1 0]);
+            tc.verifyTrue(app.SupportButtons.free.Value);
+            tc.verifyFalse(app.SupportButtons.pinned.Value);
+            tc.verifyEqual(app.SupportButtons.free.BackgroundColor, p.accent);
+            tc.verifyEqual(app.PSlider.Value, 10);
+            tc.verifyEqual(app.AlphaSlider.Value, 30);
+            tc.verifyEqual(app.NodeResult.Text, {'u = +0.2416 mm  (along X)'; 'v = +0.3367 mm  (along Y)'});
+        end
+
+        function clickingANodeShowsItsSupportAndReaction(tc)
+            app = tc.App;
+            tc.click(0, -1);                                % node B
+            tc.verifyEqual({app.SelKind, app.SelIndex}, {'node', 2});
+            tc.verifyEqual(app.NodeTitle.Text, 'Node B');
+            tc.verifyEqual([app.XField.Value, app.YField.Value], [0 -1]);
+            tc.verifyTrue(app.SupportButtons.pinned.Value);
+            tc.verifyFalse(app.SupportButtons.free.Value);
+            tc.verifyEqual(app.PSlider.Value, 0);
+            tc.verifyEqual(app.NodeResult.Text, {'u = +0.0000 mm  (along X)'
+                'v = +0.0000 mm  (along Y)'; 'R = (-4.294, -4.294) kN'});
+        end
+
+        function clickingARodShowsItsForce(tc)
+            app = tc.App;
+            tc.click(0.5, -0.5);                            % the middle of rod AB
+            tc.verifyEqual({app.SelKind, app.SelIndex}, {'rod', 1});
+            tc.verifyEqual(char(app.RodGrid.Visible), 'on');
+            tc.verifyEqual(char(app.NodeGrid.Visible), 'off');
+            tc.verifyEqual(app.RodTitle.Text, 'Rod 1   A–B');
+            tc.verifyEqual(app.RodResult.Text, {'length = 1.4142 m'; 'N      = +6.072 kN'
+                'σ      = +60.72 MPa'; 'in tension'});
+            tc.verifyEqual(app.RodTable.Selection, 1);
+        end
+
+        function clickingEmptySpaceClearsTheSelection(tc)
+            app = tc.App;
+            tc.click(1.4, -0.8);
+            tc.verifyEqual(app.SelKind, '');
+            tc.verifyEqual(char(app.EmptyLabel.Visible), 'on');
+            tc.verifyEqual(char(app.NodeGrid.Visible), 'off');
+            tc.verifyEmpty(app.RodTable.Selection);
+        end
+
+        function aClickOutsideTheTrussPlotIsIgnored(tc)
+            app = tc.App;
+            tc.press(app.SweepAxes);
+            tc.verifyEqual({app.SelKind, app.SelIndex}, {'node', 1});
+        end
+
+        function clickingARowOfTheRodTableSelectsTheRod(tc)
+            app = tc.App;
+            tc.choose(app.RodTable, [2 1]);
+            tc.verifyEqual({app.SelKind, app.SelIndex}, {'rod', 2});
+            tc.verifyEqual(app.RodTitle.Text, 'Rod 2   A–C');
+        end
+
+        function aTypedPositionMovesTheNode(tc)
+            app = tc.App;
+            tc.type(app.XField, 1.5);
+            tc.verifyEqual([app.T.nodes(1).X, app.T.nodes(1).Y], [1.5 0]);
+            tc.verifyEqual(app.PresetName, 'Custom truss');
+            tc.verifyFalse(app.HandoutLive);
+            tc.type(app.YField, 0.25);
+            tc.verifyEqual([app.T.nodes(1).X, app.T.nodes(1).Y], [1.5 0.25]);
+            tc.verifyNumElements(app.UndoStack, 2);
+            tc.verifyEqual({app.SelKind, app.SelIndex}, {'node', 1});
+        end
+
+        function aNodeCannotBeTypedOntoAnother(tc)
+            app = tc.App;
+            tc.type(app.XField, 0);                         % node C is at (0, 0)
+            tc.verifyEqual(app.T.nodes(1).X, 1);
+            tc.verifyEqual(app.XField.Value, 1);
+            tc.verifyEmpty(app.UndoStack);
+            tc.verifyEqual(app.PresetName, 'Three-rod truss (handout)');
+        end
+
+        function aSupportButtonSetsTheSupport(tc)
+            app = tc.App;
+            p = trussui.palette();
+            tc.press(app.SupportButtons.slide_x);
+            tc.verifyEqual(app.T.nodes(1).support, 'slide_x');
+            tc.verifyTrue(app.SupportButtons.slide_x.Value);
+            tc.verifyFalse(app.SupportButtons.free.Value);
+            tc.verifyEqual(app.SupportButtons.slide_x.BackgroundColor, p.accent);
+            tc.verifyEqual(app.SupportButtons.free.BackgroundColor, p.panel);
+            tc.verifyEqual(app.NodeResult.Text, {'u = +0.2416 mm  (along X)'
+                'v = +0.0000 mm  (along Y)'; 'R = (+0.000, -5.000) kN'});
+            tc.verifyTrue(app.HandoutLive);                 % a support is not a change of shape
+            tc.verifyNumElements(app.UndoStack, 1);
+            tc.press(app.SupportButtons.slide_x);           % pressing the chosen support again keeps it
+            tc.verifyTrue(app.SupportButtons.slide_x.Value);
+            tc.verifyEqual(app.T.nodes(1).support, 'slide_x');
+            tc.verifyNumElements(app.UndoStack, 1);
+            app.undo();
+            tc.verifyEqual(app.T.nodes(1).support, 'free');
+        end
+
+        function theLoadSlidersSetTheLoadOfTheNodeShown(tc)
+            app = tc.App;
+            tc.type(app.AlphaSlider.Field, 90);             % the load now pulls along Y
+            tc.verifyEqual(app.T.nodes(1).load_angle, 90);
+            tc.verifyEqual(app.RodTable.Data{1, 2}, '+7.071');
+            tc.verifyEqual(app.RodTable.Data{3, 2}, '-7.071');
+            tc.verifyEqual(app.RodTable.Data{2, 4}, '—');
+            tc.type(app.PSlider.Field, 20);
+            tc.verifyEqual(app.T.nodes(1).load, 20);
+            tc.verifyEqual(app.RodTable.Data{1, 2}, '+14.142');
+            tc.verifyNumElements(app.UndoStack, 2);
+            tc.verifyTrue(app.HandoutLive);
+            tc.click(0.5, 0);                               % the middle of rod AC, which carries nothing now
+            tc.verifyEqual(app.RodResult.Text{4}, 'zero-force rod');
+        end
+
+        function theDeleteNodeButtonRemovesTheNodeAndItsRods(tc)
+            app = tc.App;
+            tc.press(app.DeleteNodeButton);
+            tc.verifyEqual({app.T.nodes.name}, {'B', 'C', 'D'});
+            tc.verifySize(app.T.rods, [0 2]);
+            tc.verifyEqual(app.SelKind, '');
+            tc.verifyEqual(app.StatusLabel.Text, '●  Add rods to build a truss.');
+            tc.verifyEqual(app.PresetName, 'Custom truss');
+            app.undo();
+            tc.verifySize(app.T.nodes, [4 1]);
+            tc.verifySize(app.T.rods, [3 2]);
+        end
+
+        function theDeleteRodButtonRemovesTheRod(tc)
+            app = tc.App;
+            tc.click(0.5, 0);                               % the middle of rod AC
+            tc.verifyEqual({app.SelKind, app.SelIndex}, {'rod', 2});
+            tc.press(app.DeleteRodButton);
+            tc.verifyEqual(app.T.rods, [1 2; 1 4]);
+            tc.verifySize(app.T.nodes, [4 1]);
+            tc.verifyEqual(app.RodTable.Data(:, 2)', {'+9.659', '+2.588'});
+            tc.verifyEqual(app.SelKind, '');
+        end
+    end
+
+    methods
+        function click(tc, X, Y, varargin)
+            % Click the truss plot at (X, Y) in m. The plot has Y across and X down.
+            tc.press(tc.App.TrussAxes, [Y X], varargin{:});
+        end
     end
 end

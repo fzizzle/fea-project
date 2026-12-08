@@ -68,6 +68,23 @@ classdef TrussEditor < handle
         SummaryLabel
         RodTable
         SupportTable
+
+        % ---- the Selection card
+        SelectionCard
+        EmptyLabel
+        NodeGrid
+        NodeTitle
+        XField
+        YField
+        SupportButtons = struct()
+        PSlider
+        AlphaSlider
+        NodeResult
+        DeleteNodeButton
+        RodGrid
+        RodTitle
+        RodResult
+        DeleteRodButton
     end
 
     properties (Access = private)
@@ -76,6 +93,8 @@ classdef TrussEditor < handle
         LayoutKey = ''
         HandoutShown = true
         TableStates = {}
+        ShownPanel = '?'                % which part of the Selection card is showing: '', 'node' or 'rod'
+        InspectedName = ''              % the node the Selection card's boxes were last filled for
     end
 
     methods
@@ -139,6 +158,7 @@ classdef TrussEditor < handle
                 app.showResults();
             end
             app.showStatus();
+            app.showInspector();
         end
 
         function solveNow(app)
@@ -400,6 +420,191 @@ classdef TrussEditor < handle
             app.requestUpdate();
         end
 
+        % ------------------------------------------------------------ the mouse
+
+        function [point, inside] = pointer(app)
+            % The mouse position as [X Y] in m, and whether it is over the truss plot
+            spot = app.TrussAxes.CurrentPoint(1, 1:2);      % the plot has Y across and X down
+            point = [spot(2), spot(1)];
+            limits = app.ViewLimits;
+            inside = point(1) >= limits.x(1) && point(1) <= limits.x(2) && ...
+                point(2) >= limits.y(1) && point(2) <= limits.y(2);
+        end
+
+        function catchUp(app)
+            % A mouse or key event can arrive between a change and its redraw. Solve again first,
+            % so that the event is handled against the truss as it is now.
+            if app.Pending
+                app.solveNow();
+            end
+        end
+
+        function [kind, index] = pickAt(app, point)
+            % The node or rod within reach of a point: 13 pixels for a node, 7 for a rod.
+            % Both the drawn (deformed) shape and the true shape can be clicked.
+            app.catchUp();
+            reach = app.MetresPerPixel;
+            [kind, index] = trussui.pick(point, {app.Deformed, app.Solution.coordinates}, ...
+                app.T.rods, 13 * reach, 7 * reach);
+        end
+
+        function pressed(app)
+            [point, inside] = app.pointer();
+            if ~inside
+                return
+            end
+            [kind, index] = app.pickAt(point);
+            if strcmp(app.Tool, 'select')
+                app.SelKind = kind;
+                app.SelIndex = index;
+            end
+            app.requestUpdate();
+        end
+
+        function rodRowClicked(app, rows)
+            if isempty(rows)
+                return
+            end
+            app.SelKind = 'rod';
+            app.SelIndex = rows(1);
+            app.requestUpdate();
+        end
+
+        % ------------------------------------------------------------ the Selection card
+
+        function showInspector(app)
+            t = app.T;
+            solution = app.Solution;
+            kind = app.SelKind;
+            index = app.SelIndex;
+            if ~strcmp(kind, app.ShownPanel)
+                app.ShownPanel = kind;
+                app.EmptyLabel.Visible = isempty(kind);
+                app.NodeGrid.Visible = strcmp(kind, 'node');
+                app.RodGrid.Visible = strcmp(kind, 'rod');
+                switch kind
+                    case 'node'
+                        app.SelectionCard.RowHeight = {0, 'fit', 0};
+                    case 'rod'
+                        app.SelectionCard.RowHeight = {0, 0, 'fit'};
+                    otherwise
+                        app.SelectionCard.RowHeight = {'fit', 0, 0};
+                end
+            end
+
+            if strcmp(kind, 'node')
+                node = t.nodes(index);
+                app.InspectedName = node.name;
+                app.NodeTitle.Text = ['Node ' node.name];
+                % A box is only written when its value changed, so a value being typed is kept
+                if app.XField.Value ~= node.X
+                    app.XField.Value = node.X;
+                end
+                if app.YField.Value ~= node.Y
+                    app.YField.Value = node.Y;
+                end
+                kinds = fieldnames(app.SupportButtons);
+                for k = 1:numel(kinds)
+                    chosen = strcmp(kinds{k}, node.support);
+                    app.SupportButtons.(kinds{k}).Value = chosen;
+                    app.paint(app.SupportButtons.(kinds{k}), chosen);
+                end
+                app.PSlider.Value = node.load;
+                app.AlphaSlider.Value = node.load_angle;
+                lines = '';
+                if solution.ok
+                    lines = {sprintf('u = %+.4f mm  (along X)', solution.q(2 * index - 1) * 1e3)
+                             sprintf('v = %+.4f mm  (along Y)', solution.q(2 * index) * 1e3)};
+                    if ~strcmp(node.support, 'free')
+                        lines{3, 1} = sprintf('R = (%+.3f, %+.3f) kN', ...
+                            solution.R(2 * index - 1) / 1e3, solution.R(2 * index) / 1e3);
+                    end
+                end
+                app.NodeResult.Text = lines;
+
+            elseif strcmp(kind, 'rod')
+                ends = t.rods(index, :);
+                app.RodTitle.Text = sprintf('Rod %d   %s–%s', index, t.nodes(ends(1)).name, t.nodes(ends(2)).name);
+                lines = {sprintf('length = %.4f m', solution.lengths(index))};
+                if solution.ok
+                    force = solution.forces(index);
+                    state = trussui.stateOf(force, max(abs(solution.forces)));
+                    lines{2, 1} = sprintf('N      = %+.3f kN', force / 1e3);
+                    lines{3, 1} = sprintf('σ      = %+.2f MPa', solution.stresses(index) / 1e6);
+                    if strcmp(state, 'zero')
+                        lines{4, 1} = 'zero-force rod';
+                    else
+                        lines{4, 1} = ['in ' state];
+                    end
+                end
+                app.RodResult.Text = lines;
+            end
+        end
+
+        function node = inspected(app)
+            % The number of the node the Selection card's boxes were last filled for, or 0 if that
+            % node is gone. A value typed in the card belongs to this node, also when the click
+            % that confirmed the value selected something else.
+            node = find(strcmp({app.T.nodes.name}, app.InspectedName), 1);
+            if isempty(node)
+                node = 0;
+            end
+        end
+
+        function changeNode(app, name, value)
+            node = app.inspected();
+            if node > 0
+                app.T.nodes(node).(name) = value;
+                app.requestUpdate();
+            end
+        end
+
+        function supportChosen(app, kind)
+            node = app.inspected();
+            if node > 0 && ~strcmp(app.T.nodes(node).support, kind)
+                app.checkpoint();
+                app.T.nodes(node).support = kind;
+            end
+            app.requestUpdate();        % also presses the button in again if it was the chosen one
+        end
+
+        function positionTyped(app)
+            node = app.inspected();
+            if node == 0
+                return
+            end
+            X = app.XField.Value;
+            Y = app.YField.Value;
+            current = app.T.nodes(node);
+            if (X ~= current.X || Y ~= current.Y) && truss.nodeAt(app.T, X, Y) == 0   % two nodes may not share a point
+                app.checkpoint();
+                app.T.nodes(node).X = X;
+                app.T.nodes(node).Y = Y;
+                app.geometryEdited();
+            end
+            app.XField.Value = app.T.nodes(node).X;
+            app.YField.Value = app.T.nodes(node).Y;
+            app.requestUpdate();
+        end
+
+        function deleteSelection(app)
+            app.catchUp();
+            if isempty(app.SelKind)
+                return
+            end
+            app.checkpoint();
+            if strcmp(app.SelKind, 'node')
+                app.T = truss.removeNode(app.T, app.SelIndex);
+            else
+                app.T = truss.removeRod(app.T, app.SelIndex);
+            end
+            app.SelKind = '';
+            app.SelIndex = 0;
+            app.RodStart = 0;
+            app.geometryEdited();
+            app.requestUpdate();
+        end
+
         % ------------------------------------------------------------ undo and presets
 
         function state = snapshot(app)
@@ -572,6 +777,8 @@ classdef TrussEditor < handle
             app.buildSidebar(root);
             app.buildMain(root);
 
+            app.RodTable.SelectionChangedFcn = @(~, event) app.rodRowClicked(event.Selection);
+            app.Figure.WindowButtonDownFcn = @(~, ~) app.pressed();
             app.Figure.SizeChangedFcn = @(~, ~) app.resized();
         end
 
@@ -614,7 +821,7 @@ classdef TrussEditor < handle
             app.ThetaSlider.OnChange = @(~) app.handoutShapeChanged();
             app.ThetaSlider.BeforeChange = @() app.checkpoint();
 
-            % Row 3 of the sidebar is the Selection card, added in buildInspector
+            app.buildInspector(side);
 
             % ---- Material
             grid = app.card(side, 4, 'Material (all rods)', 2);
@@ -647,6 +854,71 @@ classdef TrussEditor < handle
                 'ColumnWidth', {80, '1x', '1x'});
             uilabel(grid, 'WordWrap', 'on', 'FontColor', p.soft, ...
                 'Text', 'Positive N is tension. X points down and Y points right, as in the handout.');
+        end
+
+        function buildInspector(app, side)
+            % The Selection card: one of three parts shows, for nothing, a node or a rod
+            p = trussui.palette();
+            grid = app.card(side, 3, 'Selection', 3);
+            grid.RowHeight = {'fit', 0, 0};
+            grid.RowSpacing = 0;
+            app.SelectionCard = grid;
+            app.EmptyLabel = uilabel(grid, 'WordWrap', 'on', 'FontColor', p.soft, ...
+                'Text', ['Nothing selected. Click a node to set its position, support and load, ' ...
+                         'or a rod to see its force.']);
+
+            % ---- a node
+            panel = uigridlayout(grid, [8 1]);
+            panel.RowHeight = {'fit', 24, 'fit', 26, 'fit', 'fit', 'fit', 24};
+            panel.Padding = [0 0 0 0];
+            panel.RowSpacing = 6;
+            panel.BackgroundColor = p.panel;
+            panel.Visible = 'off';
+            app.NodeGrid = panel;
+            app.NodeTitle = uilabel(panel, 'FontWeight', 'bold', 'FontColor', p.ink);
+            position = uigridlayout(panel, [1 4]);
+            position.ColumnWidth = {'fit', '1x', 'fit', '1x'};
+            position.Padding = [0 0 0 0];
+            position.BackgroundColor = p.panel;
+            uilabel(position, 'Text', 'X (m)');
+            app.XField = uieditfield(position, 'numeric', 'ValueDisplayFormat', '%.4g', ...
+                'HorizontalAlignment', 'right', 'ValueChangedFcn', @(~, ~) app.positionTyped());
+            uilabel(position, 'Text', 'Y (m)');
+            app.YField = uieditfield(position, 'numeric', 'ValueDisplayFormat', '%.4g', ...
+                'HorizontalAlignment', 'right', 'ValueChangedFcn', @(~, ~) app.positionTyped());
+            uilabel(panel, 'Text', 'Support', 'FontColor', p.soft);
+            supports = uigridlayout(panel, [1 4]);
+            supports.Padding = [0 0 0 0];
+            supports.ColumnSpacing = 2;
+            supports.BackgroundColor = p.panel;
+            labels = {'free', 'Free'; 'pinned', 'Pinned'; 'slide_y', 'Roller ↔'; 'slide_x', 'Roller ↕'};
+            for k = 1:size(labels, 1)
+                kind = labels{k, 1};
+                app.SupportButtons.(kind) = uibutton(supports, 'state', 'Text', labels{k, 2}, ...
+                    'ValueChangedFcn', @(~, ~) app.supportChosen(kind));
+            end
+            app.PSlider = trussui.SliderRow(panel, 'P   load size', 'kN', 0, 50, 0, 1);
+            app.PSlider.OnChange = @(value) app.changeNode('load', value);
+            app.PSlider.BeforeChange = @() app.checkpoint();
+            app.AlphaSlider = trussui.SliderRow(panel, 'α   load direction', 'deg', 0, 360, 0, 1);
+            app.AlphaSlider.OnChange = @(value) app.changeNode('load_angle', value);
+            app.AlphaSlider.BeforeChange = @() app.checkpoint();
+            app.NodeResult = uilabel(panel, 'FontName', 'Courier New', 'VerticalAlignment', 'top');
+            app.DeleteNodeButton = uibutton(panel, 'Text', 'Delete node', ...
+                'ButtonPushedFcn', @(~, ~) app.deleteSelection());
+
+            % ---- a rod
+            panel = uigridlayout(grid, [3 1]);
+            panel.RowHeight = {'fit', 'fit', 24};
+            panel.Padding = [0 0 0 0];
+            panel.RowSpacing = 6;
+            panel.BackgroundColor = p.panel;
+            panel.Visible = 'off';
+            app.RodGrid = panel;
+            app.RodTitle = uilabel(panel, 'FontWeight', 'bold', 'FontColor', p.ink);
+            app.RodResult = uilabel(panel, 'FontName', 'Courier New', 'VerticalAlignment', 'top');
+            app.DeleteRodButton = uibutton(panel, 'Text', 'Delete rod', ...
+                'ButtonPushedFcn', @(~, ~) app.deleteSelection());
         end
 
         function buildMain(app, root)
