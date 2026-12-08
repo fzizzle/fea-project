@@ -574,6 +574,164 @@ classdef EditorTest < matlab.uitest.TestCase
             tc.verifyEqual(app.SelKind, '');
             tc.verifyNumElements(app.UndoStack, 2);
         end
+
+        % ---------------------------------------------------------- the keyboard, files and Clear
+
+        function theToolKeysSwitchTools(tc)
+            app = tc.App;
+            app.keyPressed('n', {});
+            tc.verifyEqual(app.Tool, 'node');
+            tc.verifyTrue(app.ToolButtons.node.Value);
+            app.keyPressed('r', {});
+            tc.verifyEqual(app.Tool, 'rod');
+            app.keyPressed('x', {});
+            tc.verifyEqual(app.Tool, 'delete');
+            app.keyPressed('v', {});
+            tc.verifyEqual(app.Tool, 'select');
+            app.keyPressed('q', {});                        % not a shortcut
+            tc.verifyEqual(app.Tool, 'select');
+        end
+
+        function theWindowPassesKeysOn(tc)
+            app = tc.App;
+            handler = app.Figure.WindowKeyPressFcn;
+            handler(app.Figure, struct('Key', 'n', 'Modifier', {{}}));
+            tc.verifyEqual(app.Tool, 'node');
+        end
+
+        function escapeCancelsThenClearsTheSelection(tc)
+            app = tc.App;
+            app.keyPressed('r', {});
+            tc.click(1, 0);                                 % start a rod from A
+            tc.verifyEqual(app.RodStart, 1);
+            app.keyPressed('escape', {});
+            tc.verifyEqual(app.Tool, 'select');
+            tc.verifyEqual(app.RodStart, 0);
+            tc.verifyEqual({app.SelKind, app.SelIndex}, {'node', 1});
+            app.keyPressed('escape', {});
+            tc.verifyEqual(app.SelKind, '');
+        end
+
+        function deleteAndBackspaceRemoveTheSelection(tc)
+            app = tc.App;
+            tc.click(0, -1);                                % node B
+            app.keyPressed('delete', {});
+            tc.verifyEqual({app.T.nodes.name}, {'A', 'C', 'D'});
+            tc.verifyEqual(app.T.rods, [1 2; 1 3]);
+            tc.click(0.5, 0);                               % the middle of rod AC
+            app.keyPressed('backspace', {});
+            tc.verifyEqual(app.T.rods, [1 3]);
+            app.keyPressed('delete', {});                   % nothing is selected now
+            tc.verifyNumElements(app.UndoStack, 2);
+        end
+
+        function controlAndCommandKeysUndoAndRedo(tc)
+            app = tc.App;
+            app.loadPreset('Cantilever');
+            app.keyPressed('z', {'control'});
+            tc.verifyEqual(app.PresetName, 'Three-rod truss (handout)');
+            app.keyPressed('y', {'control'});
+            tc.verifyEqual(app.PresetName, 'Cantilever');
+            app.keyPressed('z', {'command'});
+            tc.verifyEqual(app.PresetName, 'Three-rod truss (handout)');
+            app.keyPressed('z', {'shift', 'command'});
+            tc.verifyEqual(app.PresetName, 'Cantilever');
+            app.keyPressed('z', {});                        % a plain Z does nothing
+            tc.verifyEqual(app.PresetName, 'Cantilever');
+        end
+
+        function lettersTypedInABoxAreNotShortcuts(tc)
+            app = tc.App;
+            tc.type(app.XField, 1.5);                       % the box now has the focus
+            app.keyPressed('x', {});
+            tc.verifyEqual(app.Tool, 'select');
+            app.keyPressed('delete', {});
+            tc.verifySize(app.T.nodes, [4 1]);
+            app.keyPressed('z', {'control'});               % Ctrl shortcuts still work
+            tc.verifyEqual(app.T.nodes(1).X, 1);
+            tc.click(0.5, -0.2);                            % a click on the plot takes the focus away
+            app.keyPressed('x', {});
+            tc.verifyEqual(app.Tool, 'delete');
+        end
+
+        function aSavedTrussOpensAgain(tc)
+            app = tc.App;
+            fixture = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            path = fullfile(fixture.Folder, 'saved.json');
+            app.loadPreset('Cantilever');
+            app.saveFile(path);
+            tc.verifyEqual(app.CurrentFile, path);
+            app.loadPreset('Warren bridge');
+            tc.verifyEqual(app.CurrentFile, '');
+            app.openFile(path);
+            tc.verifyEqual(app.T, truss.cantilever());
+            tc.verifyEqual(app.PresetName, 'Custom truss');
+            tc.verifyFalse(app.HandoutLive);
+            tc.verifyEqual(app.CurrentFile, path);
+            tc.verifyEqual(app.SelKind, '');
+            tc.verifyTrue(app.Solution.ok);
+            app.undo();
+            tc.verifyEqual(app.PresetName, 'Warren bridge');
+        end
+
+        function aFileSavedByThePythonAppOpensInTheEditor(tc)
+            app = tc.App;
+            here = fileparts(mfilename('fullpath'));
+            app.openFile(fullfile(here, 'python_warren_bridge.json'));
+            tc.verifySize(app.T.nodes, [9 1]);
+            tc.verifySize(app.T.rods, [15 2]);
+            tc.verifyTrue(app.Solution.ok);
+            tc.verifySize(app.RodTable.Data, [15 4]);
+        end
+
+        function aBadFileLeavesTheTrussAloneAndSaysWhy(tc)
+            app = tc.App;
+            fixture = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            path = fullfile(fixture.Folder, 'broken.json');
+            file = fopen(path, 'w');
+            fprintf(file, '{"nodes": [{"name": "A", "X": 0, "Y": 0}, {"name": "A", "X": 1, "Y": 0}]}');
+            fclose(file);
+            app.openFile(path);
+            tc.dismissAlertDialog(app.Figure);              % errors if no alert is showing
+            tc.verifySize(app.T.nodes, [4 1]);
+            tc.verifyEmpty(app.UndoStack);
+            tc.verifyEqual(app.PresetName, 'Three-rod truss (handout)');
+            tc.verifyEqual(app.CurrentFile, '');
+            app.openFile(fullfile(fixture.Folder, 'missing.json'));
+            tc.dismissAlertDialog(app.Figure);
+            tc.verifySize(app.T.nodes, [4 1]);
+            app.saveFile(fullfile(fixture.Folder, 'no such folder', 'truss.json'));
+            tc.dismissAlertDialog(app.Figure);
+            tc.verifyEqual(app.CurrentFile, '');
+        end
+
+        function clearEmptiesTheTrussAndPicksTheRodTool(tc)
+            app = tc.App;
+            tc.type(app.ESlider.Field, 70);
+            tc.press(app.ClearButton);
+            tc.verifySize(app.T.nodes, [0 1]);
+            tc.verifySize(app.T.rods, [0 2]);
+            tc.verifyEqual(app.T.E, 70);                    % the material is kept
+            tc.verifyEqual(app.Tool, 'rod');
+            tc.verifyEqual(app.SelKind, '');
+            tc.verifyEqual(app.PresetName, 'Custom truss');
+            tc.verifyEqual(app.StatusLabel.Text, '●  Add rods to build a truss.');
+            tc.verifyTrue(startsWith(app.CountLabel.Text, '0 nodes   ·   0 rods'));
+            tc.verifySize(app.RodTable.Data, [0 4]);
+            app.undo();
+            tc.verifySize(app.T.nodes, [4 1]);
+        end
+
+        function aTrussCanBeBuiltFromNothing(tc)
+            app = tc.App;
+            tc.press(app.ClearButton);                      % leaves the rod tool active
+            tc.click(0.2, 0.2);
+            tc.click(0.6, 0.6);
+            tc.verifyEqual({app.T.nodes.name}, {'A', 'B'});
+            tc.verifyEqual([app.T.nodes.X; app.T.nodes.Y], [0.2 0.6; 0.2 0.6], 'AbsTol', 1e-9);
+            tc.verifyEqual(app.T.rods, [1 2]);
+            tc.verifyEqual(app.StatusLabel.Text, '●  No supports: pin at least one node.');
+        end
     end
 
     methods

@@ -586,6 +586,106 @@ classdef TrussEditor < handle
             end
         end
 
+        % ------------------------------------------------------------ the keyboard
+
+        function keyPressed(app, key, modifiers)
+            % key and modifiers as in a key event: 'z', 'escape'; {'control'}, {'shift', 'command'}
+            if ~isempty(app.Drag)
+                return                  % no key changes the truss under a node that is being dragged
+            end
+            if any(ismember({'control', 'command'}, modifiers))
+                switch key
+                    case 'z'
+                        if any(strcmp(modifiers, 'shift'))
+                            app.redo();
+                        else
+                            app.undo();
+                        end
+                    case 'y'
+                        app.redo();
+                    case 's'
+                        app.saveDialog();
+                    case 'o'
+                        app.openDialog();
+                end
+                return
+            end
+            focused = app.Figure.CurrentObject;
+            if isa(focused, 'matlab.ui.control.NumericEditField') || isa(focused, 'matlab.ui.control.DropDown')
+                return                  % the key belongs to the value being typed
+            end
+            switch key
+                case {'delete', 'backspace'}
+                    app.deleteSelection();
+                case 'escape'
+                    if app.RodStart == 0 && strcmp(app.Tool, 'select')
+                        app.SelKind = '';
+                        app.SelIndex = 0;
+                    end
+                    app.setTool('select');
+                otherwise
+                    list = trussui.tools();
+                    match = find(strcmp(list(:, 3), key), 1);
+                    if ~isempty(match)
+                        app.setTool(list{match, 1});
+                    end
+            end
+        end
+
+        % ------------------------------------------------------------ files
+
+        function openDialog(app)
+            [name, folder] = uigetfile({'*.json', 'Truss file (*.json)'; '*.*', 'All files'}, 'Open a truss');
+            figure(app.Figure);         % a file dialog leaves the window behind the others
+            if isequal(name, 0)
+                return
+            end
+            app.openFile(fullfile(folder, name));
+        end
+
+        function openFile(app, path)
+            try
+                t = truss.load(path);
+            catch problem
+                uialert(app.Figure, sprintf('%s\n\n%s', path, problem.message), 'Could not open the truss');
+                return
+            end
+            app.setTruss(t);
+            app.CurrentFile = path;
+        end
+
+        function saveDialog(app)
+            suggestion = app.CurrentFile;
+            if isempty(suggestion)
+                suggestion = 'truss.json';
+            end
+            [name, folder] = uiputfile({'*.json', 'Truss file (*.json)'}, 'Save the truss', suggestion);
+            figure(app.Figure);
+            if isequal(name, 0)
+                return
+            end
+            app.saveFile(fullfile(folder, name));
+        end
+
+        function saveFile(app, path)
+            try
+                truss.save(app.T, path);
+                app.CurrentFile = path;
+            catch problem
+                uialert(app.Figure, sprintf('%s\n\n%s', path, problem.message), 'Could not save the truss');
+            end
+        end
+
+        function clearTruss(app)
+            % Start again from nothing, keeping the material
+            app.checkpoint();
+            app.T = truss.empty(app.T.E, app.T.S);
+            app.SelKind = '';
+            app.SelIndex = 0;
+            app.geometryEdited();
+            app.setTool('rod');         % the first thing to do is to draw a rod; this also redraws
+        end
+
         function rodRowClicked(app, rows)
             if isempty(rows)
                 return
@@ -906,6 +1006,10 @@ classdef TrussEditor < handle
             app.Figure.WindowButtonDownFcn = @(~, ~) app.pressed();
             app.Figure.WindowButtonMotionFcn = @(~, ~) app.moved();
             app.Figure.WindowButtonUpFcn = @(~, ~) app.released();
+            app.Figure.WindowKeyPressFcn = @(~, event) app.keyPressed(event.Key, event.Modifier);
+            app.OpenButton.ButtonPushedFcn = @(~, ~) app.openDialog();
+            app.SaveButton.ButtonPushedFcn = @(~, ~) app.saveDialog();
+            app.ClearButton.ButtonPushedFcn = @(~, ~) app.clearTruss();
             app.Figure.SizeChangedFcn = @(~, ~) app.resized();
         end
 
