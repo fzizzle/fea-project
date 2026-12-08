@@ -1,73 +1,90 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# FEA Project: truss stiffness method
+# FEA Project: Three-Rod Truss
 
-This repository solves the three-rod truss of Tutorial 4, Exercise 1 with the stiffness method from Tutorial 5. It is the Tutorial 5 mini project. The whole solution is one notebook, [`truss_fea.ipynb`](truss_fea.ipynb). It works through the problem step by step, the way a worked solution would, and it checks the result against a calculation by hand.
+A finite element analysis of a three-rod truss using the direct stiffness method, written for
+the Tutorial 5 mini project. Node A hangs from the ceiling on three pin-jointed rods that go to
+the supports B, C and D, and a force P acts on A. The code finds the displacement of A, the
+support reactions, and the force and stress in each rod.
 
-## The problem
+By ZIKRY Fred and CHEN Fangxin.
 
-Node A hangs from a ceiling on three pin-jointed rods. Rods 1 and 3 run at θ = π/4 from the vertical to supports B and D, and rod 2 runs straight up to support C, a height L = 1 m above A. All three supports are pinned. A force P acts at A at an angle α from the X axis. The axes follow the handout figure: X points down, Y points right, and a positive axial force N means tension.
+## Contents
 
-The notebook finds the displacement of A, the support reactions at B, C and D, and the axial force and stress in each rod.
+| File | What it is |
+|---|---|
+| `truss_fea_simple.ipynb` | Main notebook: the stiffness method step by step, from geometry to rod stresses, with plots |
+| `truss_gui.py` | Interactive app: sliders for L, θ, E, S, P and α, with the solution and plots updating live |
+| `truss_fea.ipynb` | Earlier, longer version of the notebook |
+| `report/truss_report.pdf` | Teaching report: how each step models the calculation, every matrix in full, diagrams and checks |
+| `report/truss_report.tex` | LaTeX source of the report (figures in `report/figures/`) |
+| `report/check_truss.py` | Independent check: stiffness method against the force method |
 
-## Running it
+## Method
 
-The project uses [uv](https://docs.astral.sh/uv/) with Python 3.13, numpy, sympy and matplotlib. All versions are pinned in `uv.lock`.
+1. Build node coordinates and rod connectivity; compute each rod's length and angle.
+2. Form each rod's 4×4 stiffness matrix and assemble the 8×8 global matrix K.
+3. Apply the pinned supports and the load, then solve the reduced system for the displacement of A.
+4. Recover the support reactions, rod elongations, axial forces and stresses.
+5. Sweep the load direction through 360° to find the peak force in each rod.
 
-1. Install the dependencies with `uv sync`.
-2. Open the notebook with `uv run --with jupyterlab jupyter lab truss_fea.ipynb`. VS Code also works if you choose the project's `.venv` as the kernel.
-3. Run all cells.
+With the example data (L = 1 m, θ = 45°, E = 210 GPa, S = 1 cm², P = 10 kN, α = 30°):
 
-To run it without opening an editor, for example to check that it still runs from top to bottom:
+| Rod | Axial force | Stress | State |
+|---|---|---|---|
+| 1 (AB) | +6.07 kN | +60.7 MPa | tension |
+| 2 (AC) | +5.07 kN | +50.7 MPa | tension |
+| 3 (AD) | −0.999 kN | −9.99 MPa | compression |
 
-```sh
-uv run --with nbconvert jupyter nbconvert --to notebook --execute truss_fea.ipynb --output /tmp/truss_check.ipynb
+## Install on Windows
+
+Open **PowerShell** (Start menu → type "PowerShell"), paste the whole block below and press Enter.
+It installs [uv](https://docs.astral.sh/uv/) if needed, downloads the project to
+`%USERPROFILE%\fea-project`, installs Python and the dependencies, and opens the GUI.
+You don't need Python or Git installed beforehand.
+
+```powershell
+# 1. Install uv (it manages Python and the packages) if it is not already installed
+if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
+    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+    $env:Path = "$env:USERPROFILE\.local\bin;$env:Path"    # use uv in this window straight away
+}
+
+# 2. Download the project (skipped if the folder already exists)
+$project = "$env:USERPROFILE\fea-project"
+if (-not (Test-Path $project)) {
+    $zip = "$env:TEMP\fea-project.zip"
+    Invoke-WebRequest "https://github.com/fzizzle/fea-project/archive/refs/heads/main.zip" -OutFile $zip
+    Expand-Archive $zip -DestinationPath $env:TEMP -Force
+    Move-Item "$env:TEMP\fea-project-main" $project
+    Remove-Item $zip
+}
+
+# 3. Install Python 3.13 and the dependencies, then start the GUI
+Set-Location $project
+uv sync
+uv run python truss_gui.py
 ```
 
-## Changing the inputs
+To open the GUI again later:
 
-The handout does not give E, S, P or α, so Step 0 sets default values: steel (E = 210 GPa), a 1 cm² cross-section, and a 10 kN load at α = π/6. Edit the values in Step 0 and run all cells again. Every later step reads its values from Step 0.
+```powershell
+cd $env:USERPROFILE\fea-project
+uv run python truss_gui.py
+```
 
-## How the solution is built
+If you have Git, you can replace step 2 with `git clone https://github.com/fzizzle/fea-project.git $env:USERPROFILE\fea-project`.
 
-Each step of the method has its own section in the notebook. Each section explains the step in a markdown cell, then carries it out with a short function.
+## Running it (macOS / Linux)
 
-| Step | What it does |
-|---|---|
-| 0 | Sets the input data: geometry, material, section and load |
-| 1 | Lists the node coordinates and the rod connectivity (handout numbering, from 1) |
-| 2 | Computes each rod's length and orientation φ from its end coordinates |
-| 3 | Builds the 4 × 4 element stiffness matrix of each rod |
-| 4 | Assembles the 8 × 8 global stiffness matrix K |
-| 5 | Fills the handout's boundary-condition tables (`BC_U`, `BC_F`, `VAL_`) |
-| 6 | Crosses out the fixed rows and columns to get K_red and F_red |
-| 7 | Solves for the free displacements and rebuilds the full vector q |
-| 8 | Computes the reactions R = Kq − F, the rod forces and the stresses |
-| 9 | Solves the equilibrium of node A again with sympy, without matrices |
-| 10 | Plots the deformed truss, the rod forces and K |
+The project uses [uv](https://docs.astral.sh/uv/) and Python 3.13 or later.
 
-The handout contains a few errors, and the notebook corrects them in its first cell. Examples are the size of F and the last row of K_e.
+```bash
+uv sync                       # install numpy, matplotlib, sympy and ipykernel
+uv run python truss_gui.py    # launch the GUI (needs Tk, included with most Python installs)
+uv run python report/check_truss.py
+```
 
-## Checks
+Open the notebooks in Jupyter or VS Code using the project's `.venv` as the kernel.
 
-The notebook checks its inputs before it uses them. Step 2 rejects a connectivity table that names a node that doesn't exist, and a rod of zero length. Step 7 checks the rank of K_red before solving. If the truss is a mechanism, as it is with θ = 0, it stops with an error that says so.
-
-It then checks its results, and stops with an assertion error if a check fails. Step 4 checks that K is symmetric. Step 6 checks that the handout's crossing-out loops give the same K_red as selecting the free DOFs directly. Step 8 checks that the applied loads and the reactions balance in force and in moment about C, and that no residual force remains at the free DOFs. Every tolerance scales with the size of the load, so the checks hold for any sign or size of P. Step 9 solves the problem again by hand, from the equilibrium of node A alone, and compares that answer with the FE displacements of A and the rod forces. The hand derivation assumes 0 < θ < π/2, so outside that range Step 9 prints a note and skips the comparison.
-
-A rod whose force is zero, within the same tolerance, is reported as zero-force and drawn in grey. Loads may be applied at a support as well as at a free node, and they add to that support's reaction.
-
-## Results with the default inputs
-
-A moves by u = 0.2416 mm along X and v = 0.3367 mm along Y.
-
-| Rod | Nodes | L (m) | N (kN) | σ (MPa) | State |
-|---|---|---|---|---|---|
-| 1 | A–B | 1.4142 | +6.072 | +60.72 | tension |
-| 2 | A–C | 1.0000 | +5.073 | +50.73 | tension |
-| 3 | A–D | 1.4142 | −0.999 | −9.99 | compression |
-
-| Support | R_x (kN) | R_y (kN) |
-|---|---|---|
-| B | −4.294 | −4.294 |
-| C | −5.073 | 0.000 |
-| D | +0.706 | −0.706 |
+To rebuild the report: `cd report && latexmk -pdf truss_report.tex`.

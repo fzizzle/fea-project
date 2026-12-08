@@ -1,0 +1,28 @@
+\begin{tikzpicture}[x=2.1cm,y=2.1cm,fig]
+  \coordinate (a) at (0,0);
+  \coordinate (b) at (1.607,-1.915);
+  % X reference and phi arc
+  \draw[ext, dashed] (a) -- (0,-1.15);
+  \draw[soft, line width=0.6pt] (a) ++(-90:0.85) arc (-90:-50:0.85);
+  \node[lbl] at ($(a)+(-70:1.0)$) {$\varphi$};
+  % rod
+  \draw[edge, line width=3pt] (a) -- (b);
+  \node[lbl, anchor=south west] at ($(a)!0.5!(b)+(0.08,0.06)$) {$\mathbf e=(c,s)$};
+  % extension of the rod axis and elongation
+  \draw[ext, dashed] (b) -- ($(b)+(0.514,-0.613)$);
+  \draw[force, ink, line width=1.1pt] (b) -- ++(0.544,-0.254) node[right, lbl] {$\Delta=\mathbf q_b-\mathbf q_a$};
+  \draw[soft, dotted, line width=0.8pt] ($(b)+(0.544,-0.254)$) -- ($(b)+(0.350,-0.417)$);
+  \draw[ink, line width=2.6pt] (b) -- ($(b)+(0.350,-0.417)$);
+  \node[lbl, anchor=north west] at ($(b)+(0.33,-0.47)$) {$\delta=\mathbf e\cdot\Delta$};
+  % DOF arrows at a and b
+  \foreach \p/\n in {a/a, b/b} {
+    \draw[force, accent, line width=1pt] (\p) -- ++(0,-0.45) node[left, lbl] {$u_\n$};
+    \draw[force, accent, line width=1pt] (\p) -- ++(0.42,0) node[above, lbl] {$v_\n$};
+  }
+  \node[node A] at (a) {}; \node[node A] at (b) {};
+  \node[lbl, above left=1pt] at (a) {$a$};
+  \node[lbl, left=4pt] at (b) {$b$};
+  % axes
+  \draw[force, ink, line width=0.9pt] (1.5,0.15) -- (1.5,-0.2) node[below, lbl] {$X$};
+  \draw[force, ink, line width=0.9pt] (1.5,0.15) -- (1.85,0.15) node[right, lbl] {$Y$};
+\end{tikzpicture}
