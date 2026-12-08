@@ -52,7 +52,7 @@ GRID_STEPS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.
 TOOLS = [    # key, button text, shortcut, hint
     ("select", "Select",   "v", "Click a node or a rod to edit it. Drag a node to move it."),
     ("node",   "Add node", "n", "Click anywhere to add a node."),
-    ("rod",    "Add rod",  "r", "Click a node, then a second node or an empty spot, to join them."),
+    ("rod",    "Add rod",  "r", "Click a ringed node, then a second one or an empty spot, to join them."),
     ("delete", "Delete",   "x", "Click a node or a rod to remove it."),
 ]
 SUPPORT_LABELS = [("free", "Free"), ("pinned", "Pinned"), ("slide_y", "Roller ↔"), ("slide_x", "Roller ↕")]
@@ -277,6 +277,7 @@ class TrussApp:
         self.selection = ("node", 0)        # ("node", index), ("rod", index) or None
         self.tool = "select"
         self.rod_start = None               # first node picked with the rod tool
+        self.hover = None                   # node under the mouse while the rod tool is active
         self.cursor = None                  # mouse position in model coordinates (X, Y)
         self.drag = None
         self.frozen_view = None             # the view is held still while a node is dragged
@@ -672,6 +673,7 @@ class TrussApp:
         self.tool = tool
         self.tool_variable.set(tool)
         self.rod_start = None
+        self.hover = None
         self.schedule_update()
 
     def on_key(self, event):
@@ -791,8 +793,23 @@ class TrussApp:
                 node = self.truss.nodes[drag["node"]]
                 node.X, node.Y = X, Y
                 self.schedule_update()
-        elif self.rod_start is not None:
-            self.schedule_update()                 # the rubber-band line follows the mouse
+        elif self.tool == "rod":
+            hit = self.pick(event)
+            hover = hit[1] if hit and hit[0] == "node" else None
+            if hover != self.hover or self.rod_start is not None:
+                self.hover = hover
+                self.schedule_update()             # the rubber-band line and the hover ring follow the mouse
+
+    def rod_targets(self):
+        """The nodes a click with the rod tool can use: any node to start from, then every node
+        that is not already joined to the starting node."""
+        if self.tool != "rod":
+            return set()
+        nodes = set(range(len(self.truss.nodes)))
+        if self.rod_start is None:
+            return nodes
+        joined = {a if b == self.rod_start else b for a, b in self.truss.rods if self.rod_start in (a, b)}
+        return nodes - joined - {self.rod_start}
 
     def on_release(self, _event):
         if self.drag:
@@ -1019,7 +1036,9 @@ class TrussApp:
         # The rod being drawn follows the mouse
         if self.tool == "rod" and self.rod_start is not None and self.cursor and self.rod_start < len(true):
             start = true[self.rod_start]
-            ax.plot([start[1], self.cursor[1]], [start[0], self.cursor[0]], color=p["accent"],
+            # The line jumps to a ringed node when the mouse is over it
+            end = true[self.hover] if self.hover in self.rod_targets() else self.cursor
+            ax.plot([start[1], end[1]], [start[0], end[0]], color=p["accent"],
                     linestyle=(0, (4, 3)), linewidth=1.8, zorder=4)
 
         # Supports: a triangle for a pin, a triangle on a line for a roller
@@ -1038,12 +1057,18 @@ class TrussApp:
                 ax.plot(Y, X, marker=">", markersize=13, transform=beside, **symbol)
                 ax.plot(Y, X, marker="|", markersize=18, transform=rail_beside, **symbol)
 
-        # Nodes and their names
+        # Nodes and their names. With the rod tool, every node that can be clicked gets a green ring,
+        # and the one under the mouse is filled in.
+        targets = self.rod_targets()
         for index, node in enumerate(truss.nodes):
             Y, X = deformed[index, 1], deformed[index, 0]
             picked = self.selection == ("node", index) or (self.tool == "rod" and self.rod_start == index)
             if picked:
                 ax.plot(Y, X, "o", markersize=22, color=p["accent"], alpha=0.22, zorder=5)
+            if index in targets:
+                hovered = index == self.hover
+                ax.plot(Y, X, "o", markersize=21, markerfacecolor=p["result"] if hovered else "none",
+                        alpha=0.35 if hovered else 1.0, markeredgecolor=p["result"], markeredgewidth=1.6, zorder=5)
             ax.plot(Y, X, "o", markersize=9, markerfacecolor="white" if node.support != "free" else p["fill"],
                     markeredgecolor=p["accent"] if picked else p["edge"], markeredgewidth=1.8, zorder=6)
             ax.annotate(node.name, (Y, X), textcoords="offset points", xytext=(9, 9), fontsize=size,
