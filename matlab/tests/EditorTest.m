@@ -247,5 +247,31 @@ classdef EditorTest < matlab.uitest.TestCase
             app.setTruss(truss.addNode(truss.handout(), 2, 2));
             tc.verifyEqual(app.StatusLabel.Text, '●  Stable  Node E is not joined to any rod.');
         end
+
+        function aRequestDuringAnUpdateIsRunByTheSameLoop(tc)
+            delete(tc.App);                 % one window at a time
+            tc.App = EditorProbe();
+            app = tc.App;
+            before = app.Count;
+            app.Again = true;
+            app.requestUpdate();
+            tc.verifyFalse(app.Again);
+            tc.verifyGreaterThanOrEqual(app.Count - before, 2);     % the noted request was run
+            tc.verifyLessThanOrEqual(app.Count - before, 5);        % and the loop came to an end
+            tc.verifyEqual(app.MaxDepth, 1);                        % never one refresh inside another
+            tc.verifyEqual(app.Depth, 0);
+        end
+
+        function aRefreshThatFailsDoesNotBlockTheNextUpdate(tc)
+            delete(tc.App);
+            tc.App = EditorProbe();
+            app = tc.App;
+            app.Fail = true;
+            tc.verifyError(@() app.requestUpdate(), 'EditorProbe:refresh');
+            before = app.Count;
+            app.requestUpdate();
+            tc.verifyGreaterThanOrEqual(app.Count - before, 1);
+            tc.verifyTrue(app.Solution.ok);
+        end
     end
 end
