@@ -11,7 +11,7 @@
 \usepackage[font=small,labelfont=bf]{caption}
 \usepackage{xcolor}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,patterns,backgrounds,calc}
+\usetikzlibrary{arrows.meta,patterns,backgrounds,calc,decorations.pathreplacing}
 \usepackage[colorlinks=true,linkcolor=accent,urlcolor=accent]{hyperref}
 
 % ------------------------------------------------------------------ palette
@@ -319,15 +319,15 @@ Splitting $K$ along that line leaves a small system with no unknown reactions in
 
 \begin{table}[H]
 \centering\small
-\begin{tabular}{@{}llll@{}}
+\begin{tabularx}{\linewidth}{@{}lllY@{}}
 \toprule
-Where & DOFs & Condition & Type \\
+Set & DOFs & Known & Unknown \\
 \midrule
-$B$, $C$, $D$ & 2--7 & $u=v=0$ & support (displacement known) \\
-$A$ & 0, 1 & $F_x=P\cos\alpha=8.66\unit{kN}$, $F_y=P\sin\alpha=5.00\unit{kN}$ & load (force known) \\
+free ($f$) & $u_A$, $v_A$ & force: $F_x=P\cos\alpha=8.66\unit{kN}$, $F_y=P\sin\alpha=5.00\unit{kN}$ & displacement \\
+supported ($s$) & $u_B,\dots,v_D$ & displacement $=0$ (pinned at $B$, $C$, $D$) & force (reaction) \\
 \bottomrule
-\end{tabular}
-\caption{Boundary conditions.}
+\end{tabularx}
+\caption{Boundary conditions. Each DOF has a known displacement or a known force, never both.}\label{tab:bc}
 \end{table}
 
 Applied load vector (kN), in the DOF order $u_A,v_A,u_B,\dots,v_D$:
@@ -335,18 +335,33 @@ Applied load vector (kN), in the DOF order $u_A,v_A,u_B,\dots,v_D$:
 \mathbf F^{\mathsf T}=\begin{bmatrix}8.66&5.00&0&0&0&0&0&0\end{bmatrix}
 \]
 
-Partitioning into free ($f$) and supported ($s$) DOFs, along the lines drawn in $K$:
+\subsection*{How the matrix is reduced}
+
+Split $K$ into the free DOFs ($f$: $u_A$, $v_A$) and the supported ones ($s$), and write
+$K\mathbf q=\mathbf F+\mathbf R$ in blocks:
 \[
 \begin{bmatrix}K_{ff}&K_{fs}\\K_{sf}&K_{ss}\end{bmatrix}
-\begin{Bmatrix}\mathbf q_f\\ \mathbf 0\end{Bmatrix}
+\begin{Bmatrix}\mathbf q_f\\ \mathbf q_s\end{Bmatrix}
 =\begin{Bmatrix}\mathbf F_f\\ \mathbf F_s\end{Bmatrix}+
 \begin{Bmatrix}\mathbf 0\\ \mathbf R_s\end{Bmatrix}
-\quad\Longrightarrow\quad K_{ff}\,\mathbf q_f=\mathbf F_f
 \]
-\begin{itemize}
-\item In code: keep only the rows and columns of the free DOFs, then \code{np.linalg.solve}.
-\item Here $K_{ff}=K_{AA}$ is diagonal, so $u_A=F_x/K_{11}$ and $v_A=F_y/K_{22}$.
-\end{itemize}
+\begin{enumerate}[label=\textbf{\arabic*.}]
+\item \textbf{Cross out the supported columns:} the supports do not move ($\mathbf q_s=\mathbf 0$),
+  so $K_{fs}\mathbf q_s$ and $K_{ss}\mathbf q_s$ vanish.
+\item \textbf{Solve the free rows}, which contain no unknown reactions: $\boxed{K_{ff}\,\mathbf q_f=\mathbf F_f}$
+\item \textbf{Get the reactions} from the supported rows: $\mathbf R_s=K_{sf}\,\mathbf q_f$ (Step 7).
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\input{figures/reduction.tex}
+\caption{Reducing $K$: solve the bold block, cross out the shaded ones, and use the dashed one
+for the reactions.}
+\label{fig:reduction}
+\end{figure}
+
+The full $K$ cannot be solved directly: without supports the truss can move freely, so $K$ is
+singular. In code the reduction is one line, \code{K[np.ix\_(free\_dofs, free\_dofs)]}.
 
 Reduced system (MN/m, mm, kN; note $1\unit{MN/m}\times1\unit{mm}=1\unit{kN}$):
 \[

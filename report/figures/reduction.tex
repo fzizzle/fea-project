@@ -1,0 +1,42 @@
+\begin{tikzpicture}[x=0.72cm,y=0.72cm,fig]
+  % K split into free (u_A, v_A) and supported (B, C, D) DOFs
+  % solved: K_ff (bold outline); crossed out: K_fs, K_ss (they multiply q_s = 0); reactions: K_sf (dashed)
+  \fill[white] (0,0) rectangle (8,-8);
+  \fill[fillc] (2,0) rectangle (8,-8);                      % K_fs and K_ss: crossed out
+  \draw[soft, line width=0.4pt] (0,0) grid[step=1] (8,-8);
+  % cross out the two blocks that drop out
+  \draw[edge, line width=1pt] (2,0) -- (8,-2) (2,-2) -- (8,0);
+  \draw[edge, line width=1pt] (2,-2) -- (8,-8) (2,-8) -- (8,-2);
+  \draw[ink, line width=1.2pt] (2,0) rectangle (8,-8) (2,-2) -- (8,-2);
+  % K_sf: dashed, kept aside for the reactions
+  \draw[ink, line width=1.4pt, dash pattern=on 5pt off 3pt] (0,-2) rectangle (2,-8);
+  % K_ff: bold, the system that is solved
+  \draw[ink, line width=2.4pt] (0,0) rectangle (2,-2);
+  % block names and roles
+  \node[font=\small\bfseries, text=ink, fill=white, inner sep=2pt, align=center] at (1,-1) {$K_{ff}$};
+  \node[font=\small, text=ink, fill=white, inner sep=2pt, align=center] at (1,-5) {$K_{sf}$\\[-1pt]$\downarrow$\\[-1pt]$\mathbf R_s$};
+  \node[font=\small, text=ink, fill=fillc, inner sep=2pt] at (5,-1) {$K_{fs}\,\mathbf q_s=\mathbf 0$};
+  \node[font=\small, text=ink, fill=fillc, inner sep=2pt] at (5,-5) {$K_{ss}\,\mathbf q_s=\mathbf 0$};
+  % DOF labels
+  \foreach \l [count=\i from 0] in {u_A,v_A,u_B,v_B,u_C,v_C,u_D,v_D} {
+    \node[lbl] at (\i+0.5,0.45) {$\l$};
+    \node[lbl, anchor=east] at (-0.1,-\i-0.5) {$\l$};
+  }
+  % braces naming the two groups
+  \draw[soft, line width=0.6pt, decorate, decoration={brace, amplitude=4pt}] (0.05,1.0) -- (1.95,1.0)
+    node[midway, above=4pt, note] {free $f$};
+  \draw[soft, line width=0.6pt, decorate, decoration={brace, amplitude=4pt}] (2.05,1.0) -- (7.95,1.0)
+    node[midway, above=4pt, note] {supported $s$: $\mathbf q_s=\mathbf 0$};
+  % key
+  \draw[ink, line width=2.4pt] (8.6,-0.3) rectangle ++(0.5,-0.5);
+  \node[lbl, anchor=west, align=left] at (9.3,-0.55) {\textbf{solved:} $K_{ff}\,\mathbf q_f=\mathbf F_f$\\[-1pt]
+    \footnotesize\color{soft}the $2\times2$ reduced system};
+  \fill[fillc] (8.6,-2.3) rectangle ++(0.5,-0.5);
+  \draw[edge, line width=0.8pt] (8.6,-2.3) -- ++(0.5,-0.5) (8.6,-2.8) -- ++(0.5,0.5);
+  \draw[ink, line width=0.8pt] (8.6,-2.3) rectangle ++(0.5,-0.5);
+  \node[lbl, anchor=west, align=left] at (9.3,-2.55) {\textbf{crossed out:} these columns\\[-1pt]
+    \footnotesize\color{soft}multiply $\mathbf q_s=\mathbf 0$, so they vanish};
+  \draw[ink, line width=1.4pt, dash pattern=on 4pt off 2pt] (8.6,-4.3) rectangle ++(0.5,-0.5);
+  \node[lbl, anchor=west, align=left] at (9.3,-4.55) {\textbf{reactions:} used after solving\\[-1pt]
+    \footnotesize\color{soft}$\mathbf R_s=K_{sf}\,\mathbf q_f$ (Step 7)};
+\end{tikzpicture}
