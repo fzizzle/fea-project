@@ -420,6 +420,160 @@ classdef EditorTest < matlab.uitest.TestCase
             tc.verifyEqual(app.RodTable.Data(:, 2)', {'+9.659', '+2.588'});
             tc.verifyEqual(app.SelKind, '');
         end
+
+        % ---------------------------------------------------------- the mouse tools
+
+        function draggingANodeMovesItAndSnaps(tc)
+            app = tc.App;
+            tc.drag(app.TrussAxes, [0 1], [0.4 1.2]);       % node A: 0.2 m down and 0.4 m to the right
+            tc.verifyEqual([app.T.nodes(1).X, app.T.nodes(1).Y], [1.2 0.4], 'AbsTol', 1e-9);
+            tc.verifyEqual(app.PresetName, 'Custom truss');
+            tc.verifyFalse(app.HandoutLive);
+            tc.verifyNumElements(app.UndoStack, 1);         % the whole drag is one undo step
+            tc.verifyEmpty(app.Drag);
+            tc.verifyEmpty(app.FrozenView);
+            tc.verifyEqual({app.SelKind, app.SelIndex}, {'node', 1});
+            tc.verifyEqual(app.RodTable.Data{1, 2}, '+4.711');      % the tables are refilled on release
+            tc.verifyEqual([app.XField.Value, app.YField.Value], [1.2 0.4], 'AbsTol', 1e-9);
+            app.undo();
+            tc.verifyEqual([app.T.nodes(1).X, app.T.nodes(1).Y], [1 0]);
+            tc.verifyTrue(app.HandoutLive);
+        end
+
+        function aClickWithoutMovementIsNotADrag(tc)
+            app = tc.App;
+            tc.click(1, 0);
+            tc.verifyEmpty(app.UndoStack);
+            tc.verifyTrue(app.HandoutLive);
+            tc.verifyEmpty(app.Drag);
+            tc.verifyEqual([app.T.nodes(1).X, app.T.nodes(1).Y], [1 0]);
+        end
+
+        function aDraggedNodeCannotLandOnAnother(tc)
+            app = tc.App;
+            tc.drag(app.TrussAxes, [0 1], [0 0]);           % node A onto node C
+            tc.verifyLessThan(app.T.nodes(1).X, 1);         % it went along
+            tc.verifyGreaterThan(app.T.nodes(1).X, 0);      % and stopped short of C
+            tc.verifyEqual(truss.nodeAt(app.T, 0, 0), 3);
+            tc.verifyTrue(app.Solution.ok);
+        end
+
+        function withoutSnapANodeGoesWhereItIsDropped(tc)
+            app = tc.App;
+            tc.choose(app.Snap, false);
+            tc.drag(app.TrussAxes, [0 1], [0.325 1.175]);
+            % Half-way between grid lines: within 0.02 m of the target, so not on the 0.05 m grid
+            tc.verifyEqual([app.T.nodes(1).X, app.T.nodes(1).Y], [1.175 0.325], 'AbsTol', 0.02);
+        end
+
+        function theOtherToolsDoNotDrag(tc)
+            app = tc.App;
+            tc.press(app.ToolButtons.node);
+            tc.drag(app.TrussAxes, [0 1], [0.4 1.2]);
+            tc.verifyEqual([app.T.nodes(1).X, app.T.nodes(1).Y], [1 0]);
+            tc.verifySize(app.T.nodes, [4 1]);
+        end
+
+        function theNodeToolAddsANodeOnTheGrid(tc)
+            app = tc.App;
+            tc.press(app.ToolButtons.node);
+            tc.click(0.42, 0.21);
+            tc.verifySize(app.T.nodes, [5 1]);
+            tc.verifyEqual([app.T.nodes(5).X, app.T.nodes(5).Y], [0.4 0.2], 'AbsTol', 1e-9);
+            tc.verifyEqual(app.T.nodes(5).name, 'E');
+            tc.verifyEqual({app.SelKind, app.SelIndex}, {'node', 5});
+            tc.verifyEqual(app.NodeTitle.Text, 'Node E');
+            tc.verifyEqual(app.PresetName, 'Custom truss');
+            tc.verifyEqual(app.StatusLabel.Text, '●  Stable  Node E is not joined to any rod.');
+            tc.verifyNumElements(app.UndoStack, 1);
+            tc.click(0.42, 0.21);                           % a click on a node selects it and adds nothing
+            tc.verifySize(app.T.nodes, [5 1]);
+            tc.verifyEqual({app.SelKind, app.SelIndex}, {'node', 5});
+        end
+
+        function theRodToolJoinsTwoNodes(tc)
+            app = tc.App;
+            tc.press(app.ToolButtons.rod);
+            tc.click(0, -1);                                % node B
+            tc.verifyEqual(app.RodStart, 2);
+            tc.verifyEqual({app.SelKind, app.SelIndex}, {'node', 2});
+            tc.verifySize(app.T.rods, [3 2]);
+            tc.click(0, 0);                                 % node C
+            tc.verifyEqual(app.T.rods(4, :), [2 3]);
+            tc.verifyEqual(app.RodStart, 0);
+            tc.verifyEqual({app.SelKind, app.SelIndex}, {'rod', 4});
+            tc.verifyEqual(app.RodTitle.Text, 'Rod 4   B–C');
+            tc.verifyEqual(app.PresetName, 'Custom truss');
+            tc.verifySize(app.T.nodes, [4 1]);
+        end
+
+        function theRodToolPutsANodeOnAnEmptySpot(tc)
+            app = tc.App;
+            tc.press(app.ToolButtons.rod);
+            tc.click(1, 0);                                 % node A
+            tc.click(1.4, 0.6);                             % nothing there yet
+            tc.verifySize(app.T.nodes, [5 1]);
+            tc.verifyEqual([app.T.nodes(5).X, app.T.nodes(5).Y], [1.4 0.6], 'AbsTol', 1e-9);
+            tc.verifyEqual(app.T.rods(4, :), [1 5]);
+            tc.verifyEqual({app.SelKind, app.SelIndex}, {'rod', 4});
+            tc.verifyEqual(app.StatusLabel.Text, ...
+                '●  Mechanism: node E can move without stretching any rod. Add a rod or a support.');
+            tc.verifyNumElements(app.UndoStack, 2);         % the node, then the rod
+            app.undo();
+            tc.verifySize(app.T.rods, [3 2]);
+            tc.verifySize(app.T.nodes, [5 1]);
+        end
+
+        function theSameRodIsNotAddedTwice(tc)
+            app = tc.App;
+            tc.press(app.ToolButtons.rod);
+            tc.click(1, 0);                                 % node A
+            tc.click(0, -1);                                % node B, already joined to A
+            tc.verifySize(app.T.rods, [3 2]);
+            tc.verifyEqual({app.SelKind, app.SelIndex}, {'node', 2});
+            tc.verifyEqual(app.RodStart, 0);
+            tc.verifyEqual(app.PresetName, 'Three-rod truss (handout)');
+        end
+
+        function aRightClickCancelsARodThatWasStarted(tc)
+            app = tc.App;
+            tc.press(app.ToolButtons.rod);
+            tc.click(1, 0);
+            tc.verifyEqual(app.RodStart, 1);
+            tc.click(0.5, 0.6, 'SelectionType', 'alt');
+            tc.verifyEqual(app.RodStart, 0);
+            tc.verifySize(app.T.nodes, [4 1]);
+            tc.verifyEqual(app.Tool, 'rod');
+        end
+
+        function theRodToolFollowsTheMouse(tc)
+            app = tc.App;
+            tc.press(app.ToolButtons.rod);
+            tc.hover(app.TrussAxes, [-1 0]);                % over node B
+            tc.verifyEqual(app.Hover, 2);
+            tc.click(1, 0);                                 % start a rod from A
+            tc.hover(app.TrussAxes, [0.6 0.5]);             % X = 0.5, Y = 0.6: empty
+            tc.verifyEqual(app.Hover, 0);
+            tc.verifyEqual(app.Cursor, [0.5 0.6], 'AbsTol', 1e-9);
+            band = findobj(app.TrussAxes, 'Type', 'line', 'LineStyle', '--');
+            tc.verifyNumElements(band, 1);                  % the dashed line from A to the mouse
+            tc.verifyEqual([band.XData; band.YData], [0 0.6; 1 0.5], 'AbsTol', 1e-9);
+        end
+
+        function theDeleteToolRemovesWhatIsClicked(tc)
+            app = tc.App;
+            tc.press(app.ToolButtons.delete);
+            tc.click(1.4, -0.8);                            % empty space: nothing to remove
+            tc.verifyEmpty(app.UndoStack);
+            tc.verifySize(app.T.nodes, [4 1]);
+            tc.click(0.5, 0.5);                             % the middle of rod AD
+            tc.verifyEqual(app.T.rods, [1 2; 1 3]);
+            tc.verifySize(app.T.nodes, [4 1]);
+            tc.click(0, 1);                                 % node D
+            tc.verifyEqual({app.T.nodes.name}, {'A', 'B', 'C'});
+            tc.verifyEqual(app.SelKind, '');
+            tc.verifyNumElements(app.UndoStack, 2);
+        end
     end
 
     methods

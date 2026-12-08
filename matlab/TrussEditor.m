@@ -188,6 +188,9 @@ classdef TrussEditor < handle
                 'fontSize', app.FontSize, 'dragging', app.dragging());
             app.DrawnBox = app.TrussAxes.InnerPosition(3:4);
             info = trussui.drawTruss(app.TrussAxes, app.T, app.Solution, v);
+            % Clicks are read from the figure's callbacks. Let them pass through the drawing to
+            % the axes, which stays: a press on a mark that a redraw has just replaced is lost.
+            set(app.TrussAxes.Children, 'HitTest', 'off', 'PickableParts', 'none');
             app.GridStep = info.gridStep;
             app.MetresPerPixel = info.mpp;
             app.ViewLimits = struct('x', info.limitsX, 'y', info.limitsY);
@@ -453,12 +456,134 @@ classdef TrussEditor < handle
             if ~inside
                 return
             end
+            if strcmp(app.Figure.SelectionType, 'alt')      % a right click cancels a rod that was started
+                app.RodStart = 0;
+                app.requestUpdate();
+                return
+            end
             [kind, index] = app.pickAt(point);
-            if strcmp(app.Tool, 'select')
-                app.SelKind = kind;
-                app.SelIndex = index;
+            spot = app.snapped(point);
+
+            switch app.Tool
+                case 'select'
+                    app.SelKind = kind;
+                    app.SelIndex = index;
+                    if strcmp(kind, 'node')
+                        node = app.T.nodes(index);
+                        app.Drag = struct('node', index, 'start', [node.X, node.Y], 'press', point, 'moved', false);
+                    end
+
+                case 'node'
+                    if strcmp(kind, 'node')
+                        app.SelKind = 'node';
+                        app.SelIndex = index;
+                    elseif truss.nodeAt(app.T, spot(1), spot(2)) == 0
+                        app.checkpoint();
+                        [app.T, added] = truss.addNode(app.T, spot(1), spot(2));
+                        app.SelKind = 'node';
+                        app.SelIndex = added;
+                        app.geometryEdited();
+                    end
+
+                case 'rod'
+                    if strcmp(kind, 'node')
+                        node = index;
+                    else                                    % an empty spot: put a node there
+                        node = truss.nodeAt(app.T, spot(1), spot(2));
+                        if node == 0
+                            app.checkpoint();
+                            [app.T, node] = truss.addNode(app.T, spot(1), spot(2));
+                            app.geometryEdited();
+                        end
+                    end
+                    if app.RodStart == 0 || app.RodStart == node
+                        app.RodStart = node;
+                        app.SelKind = 'node';
+                        app.SelIndex = node;
+                    else
+                        app.checkpoint();
+                        [app.T, rod] = truss.addRod(app.T, app.RodStart, node);
+                        if rod > 0
+                            app.geometryEdited();
+                            app.SelKind = 'rod';
+                            app.SelIndex = rod;
+                        else                                % the two nodes were already joined
+                            app.SelKind = 'node';
+                            app.SelIndex = node;
+                        end
+                        app.RodStart = 0;
+                    end
+
+                case 'delete'
+                    if ~isempty(kind)
+                        app.SelKind = kind;
+                        app.SelIndex = index;
+                        app.deleteSelection();
+                    end
             end
             app.requestUpdate();
+        end
+
+        function moved(app)
+            [point, inside] = app.pointer();
+            if ~inside
+                return
+            end
+            app.Cursor = app.snapped(point);
+            if ~isempty(app.Drag)
+                app.dragTo(point);
+            elseif strcmp(app.Tool, 'rod')
+                [kind, index] = app.pickAt(point);
+                hover = 0;
+                if strcmp(kind, 'node')
+                    hover = index;
+                end
+                if hover ~= app.Hover || app.RodStart > 0
+                    app.Hover = hover;
+                    app.requestUpdate();    % the dashed line and the hover ring follow the mouse
+                end
+            end
+        end
+
+        function dragTo(app, point)
+            % Move the pressed node with the mouse
+            drag = app.Drag;
+            if ~drag.moved
+                if norm(point - drag.press) < 4 * app.MetresPerPixel
+                    return                  % a click, not a drag
+                end
+                app.Drag.moved = true;
+                app.checkpoint();
+                app.geometryEdited();
+                app.FrozenView = app.ViewLimits;
+            end
+            spot = app.snapped(drag.start + point - drag.press);
+            if truss.nodeAt(app.T, spot(1), spot(2)) == 0   % two nodes may not share a point
+                app.T.nodes(drag.node).X = spot(1);
+                app.T.nodes(drag.node).Y = spot(2);
+            end
+            app.requestUpdate();
+        end
+
+        function released(app)
+            if isempty(app.Drag)
+                return
+            end
+            [point, inside] = app.pointer();
+            if inside
+                app.dragTo(point);          % the node ends where the mouse was let go
+            end
+            app.Drag = [];
+            app.FrozenView = [];
+            app.requestUpdate();
+        end
+
+        function spot = snapped(app, point)
+            % The point moved to the nearest grid crossing, when "Snap to grid" is on
+            spot = point;
+            if app.Snap.Value
+                spot = round(round(point / app.GridStep) * app.GridStep, 9);
+            end
         end
 
         function rodRowClicked(app, rows)
@@ -779,6 +904,8 @@ classdef TrussEditor < handle
 
             app.RodTable.SelectionChangedFcn = @(~, event) app.rodRowClicked(event.Selection);
             app.Figure.WindowButtonDownFcn = @(~, ~) app.pressed();
+            app.Figure.WindowButtonMotionFcn = @(~, ~) app.moved();
+            app.Figure.WindowButtonUpFcn = @(~, ~) app.released();
             app.Figure.SizeChangedFcn = @(~, ~) app.resized();
         end
 
