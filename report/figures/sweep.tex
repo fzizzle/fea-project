@@ -1,0 +1,30 @@
+\begin{tikzpicture}[x=0.036cm,y=0.42cm,fig]
+  % grid and axes
+  \foreach \a in {0,45,...,360} {
+    \draw[fillc, line width=0.3pt] (\a,-9) -- (\a,9);
+    \node[note, below] at (\a,-9) {\a};
+  }
+  \foreach \n in {-8,-4,0,4,8} {
+    \draw[fillc, line width=0.3pt] (0,\n) -- (360,\n);
+    \node[note, left] at (0,\n) {\n};
+  }
+  \draw[ink, line width=0.8pt] (0,0) -- (360,0);
+  \draw[edge, line width=0.6pt] (0,-9) rectangle (360,9);
+  \node[lbl, below=14pt] at (180,-9) {load angle $\alpha$ (deg, from $X$ towards $Y$)};
+  \node[lbl, rotate=90] at (-38,0) {axial force $N$ (kN), $+$ = tension};
+  % reference angle
+  \draw[soft, dashed, line width=0.6pt] (30,-9) -- (30,9);
+  \node[note, anchor=south west] at (30,9) {$\alpha=30^\circ$};
+  % curves
+  \draw[rodone, line width=1.6pt]   plot[domain=0:360, samples=145, smooth] (\x,{10*(0.29289*cos(\x)+0.70711*sin(\x))});
+  \draw[rodtwo, line width=1.6pt]   plot[domain=0:360, samples=145, smooth] (\x,{5.85786*cos(\x)});
+  \draw[rodthree, line width=1.6pt] plot[domain=0:360, samples=145, smooth] (\x,{10*(0.29289*cos(\x)-0.70711*sin(\x))});
+  % markers at alpha = 30
+  \fill[accent] (30,6.072) circle (2.6pt);
+  \draw[hot, fill=white, line width=1pt] (30,5.073) circle (2.6pt);
+  \fill[result] ($(30,-0.999)+(-2.6pt,-2.6pt)$) rectangle ($(30,-0.999)+(2.6pt,2.6pt)$);
+  % direct labels at the peaks
+  \node[font=\sffamily\small\bfseries, text=accent, above] at (85,7.65) {rod 1: $+7.65$ at $67.5^\circ$};
+  \node[font=\sffamily\small\bfseries, text=result, above] at (292.5,7.65) {rod 3: $+7.65$ at $292.5^\circ$};
+  \node[font=\sffamily\small\bfseries, text=hot, anchor=south east] at (358,5.95) {rod 2};
+\end{tikzpicture}

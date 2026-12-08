@@ -1,0 +1,25 @@
+\begin{tikzpicture}[x=2.8cm,y=2.8cm,fig]
+  \fill[fillc] (-1.25,0) rectangle (1.25,0.08);
+  \fill[pattern=north east lines, pattern color=edge] (-1.25,0) rectangle (1.25,0.08);
+  \draw[edge, line width=1pt] (-1.25,0) -- (1.25,0);
+  % undeformed
+  \draw[soft, line width=0.8pt, dotted] (0,-1) -- (-1,0) (0,-1) -- (0,0) (0,-1) -- (1,0);
+  % deformed, A' = (Y, -X) = (0.1010, -1.0725)
+  \coordinate (Ad) at (0.1010,-1.0725);
+  \draw[rodone]   (Ad) -- (-1,0);
+  \draw[rodtwo]   (Ad) -- (0,0);
+  \draw[rodthree] (Ad) -- (1,0);
+  \node[tag=accent] at (-0.6,-0.6) {1};
+  \node[tag=hot]    at (0.17,-0.45) {2};
+  \node[tag=result] at (0.74,-0.47) {3};
+  \node[pin] at (-1,0) {}; \node[pin] at (0,0) {}; \node[pin] at (1,0) {};
+  \node[circle, draw=soft, fill=ground, line width=0.8pt, inner sep=0pt, minimum size=7pt] at (0,-1) {};
+  \node[lbl, left=5pt] at (0,-1) {$A$};
+  \draw[force, ink, line width=0.9pt, shorten <=3pt, shorten >=4pt] (0,-1) -- (Ad);
+  \node[node A] at (Ad) {};
+  \node[lbl, below right=2pt] at (Ad) {$A'$};
+  \node[lbl, below left=2pt]  at (-1,0) {$B$};
+  \node[lbl, below right=1pt] at (0,0) {$C$};
+  \node[lbl, below right=2pt] at (1,0) {$D$};
+  \node[note, anchor=west, align=left] at (0.45,-1.05) {displacements drawn $\times300$\\(exaggerated);\\dotted: undeformed};
+\end{tikzpicture}

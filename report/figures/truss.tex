@@ -1,0 +1,40 @@
+\begin{tikzpicture}[x=2.8cm,y=2.8cm,fig]
+  % ceiling
+  \fill[fillc] (-1.35,0) rectangle (1.35,0.1);
+  \fill[pattern=north east lines, pattern color=edge] (-1.35,0) rectangle (1.35,0.1);
+  \draw[edge, line width=1pt] (-1.35,0) -- (1.35,0);
+  % L tan(theta) dimension
+  \draw[ext] (0,0.12) -- (0,0.3) (1,0.12) -- (1,0.3);
+  \draw[dim] (0,0.25) -- node[above, lbl] {$L\tan\theta$} (1,0.25);
+  % rods
+  \draw[rodone]   (0,-1) -- (-1,0);
+  \draw[rodtwo]   (0,-1) -- (0,0);
+  \draw[rodthree] (0,-1) -- (1,0);
+  \node[tag=accent] at (-0.58,-0.58) {1};
+  \node[tag=hot]    at (-0.1,-0.5) {2};
+  \node[tag=result] at (0.58,-0.58) {3};
+  % theta arcs
+  \draw[soft, line width=0.6pt] (0,-1) ++(90:0.28) arc (90:45:0.28);
+  \draw[soft, line width=0.6pt] (0,-1) ++(90:0.24) arc (90:135:0.24);
+  \node[lbl] at ($(0,-1)+(67.5:0.37)$) {$\theta$};
+  \node[lbl] at ($(0,-1)+(112.5:0.33)$) {$\theta$};
+  % load
+  \draw[ext, dashed] (0,-1) -- (0,-1.5);
+  \draw[force, ink, line width=1.8pt] (0,-1) -- ++(-60:0.55) node[right, lbl, xshift=1pt] {$P$};
+  \draw[soft, line width=0.6pt] (0,-1) ++(-90:0.36) arc (-90:-60:0.36);
+  \node[lbl] at ($(0,-1)+(-75:0.46)$) {$\alpha$};
+  % supports and node A
+  \node[pin] at (-1,0) {}; \node[pin] at (0,0) {}; \node[pin] at (1,0) {};
+  \node[lbl, below left=2pt]  at (-1,0) {$B$};
+  \node[lbl, below right=1pt] at (0,0) {$C$};
+  \node[lbl, below right=2pt] at (1,0) {$D$};
+  \node[node A] at (0,-1) {};
+  \node[lbl, left=5pt] at (0,-1) {$A$};
+  % L dimension
+  \draw[ext] (0.08,-1) -- (1.3,-1) (1.05,0) -- (1.3,0);
+  \draw[dim] (1.22,0) -- node[right, lbl] {$L$} (1.22,-1);
+  % axes
+  \draw[force, ink, line width=0.9pt] (-1.15,-0.8) -- (-1.15,-1.15) node[below, lbl] {$X$};
+  \draw[force, ink, line width=0.9pt] (-1.15,-0.8) -- (-0.8,-0.8) node[right, lbl] {$Y$};
+  \node[note, above] at (-1.08,-0.78) {origin at $C$};
+\end{tikzpicture}
