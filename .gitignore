@@ -9,3 +9,6 @@ __pycache__/
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+
+# MATLAB editor autosave files
+*.asv
