@@ -181,5 +181,75 @@ classdef DrawTest < matlab.unittest.TestCase
                 tc.verifyGreaterThanOrEqual(tc.count('Type', 'line'), 2 * size(t.rods, 1));
             end
         end
+
+        function theSweepPlotsEachRodInTwoColours(tc)
+            t = truss.handout();
+            solution = truss.solve(t);
+            trussui.drawSweep(tc.Axes, t, solution, tc.viewOf(solution));
+            tc.verifyEqual(tc.Axes.XLim, [0 360]);
+            tc.verifyEqual(char(tc.Axes.YDir), 'normal');
+            tc.verifyEqual(tc.count('Type', 'line'), 2 + 2 * 3 + 3);   % zero line, load direction, two per rod, a marker per rod
+            labels = get(findobj(tc.Axes, 'Type', 'text'), 'String');
+            tc.verifyEqual(sort(labels)', {'Rod 1', 'Rod 2', 'Rod 3'});
+            tc.verifyEqual(tc.Axes.Title.String, 'Rod forces as the load on A turns');
+            tc.verifyEqual(tc.Axes.XLabel.String, 'Direction α of the load on A (deg, from X towards Y)');
+        end
+
+        function theSweepMarksTheForcesAtTheCurrentDirection(tc)
+            t = truss.handout();
+            solution = truss.solve(t);
+            trussui.drawSweep(tc.Axes, t, solution, tc.viewOf(solution));
+            markers = findobj(tc.Axes, 'Type', 'line', 'Marker', 'o');
+            tc.verifyEqual(sort([markers.YData]), sort(solution.forces' / 1e3), 'RelTol', 1e-9);
+            tc.verifyEqual(unique([markers.XData]), 30);
+        end
+
+        function theSweepExplainsItselfWhenNoNodeIsLoaded(tc)
+            t = truss.handout();
+            t.nodes(1).load = 0;
+            solution = truss.solve(t);
+            trussui.drawSweep(tc.Axes, t, solution, tc.viewOf(solution));
+            message = findobj(tc.Axes, 'Type', 'text');
+            tc.verifyEqual(strjoin(cellstr(message.String), ' '), ...
+                'Put a load on a node to see how the rod forces change as it turns.');
+            tc.verifyEqual(char(tc.Axes.Visible), 'off');
+            tc.verifyEqual(tc.count('Type', 'line'), 0);
+        end
+
+        function theSweepWaitsForAStableTruss(tc)
+            t = truss.handout();
+            for k = 2:4
+                t.nodes(k).support = 'free';
+            end
+            solution = truss.solve(t);
+            trussui.drawSweep(tc.Axes, t, solution, tc.viewOf(solution));
+            message = findobj(tc.Axes, 'Type', 'text');
+            tc.verifyEqual(strjoin(cellstr(message.String), ' '), ...
+                'The rod forces appear here once the truss is stable.');
+        end
+
+        function theSweepComesBackAfterAMessage(tc)
+            t = truss.handout();
+            solution = truss.solve(t);
+            unloaded = t;
+            unloaded.nodes(1).load = 0;
+            trussui.drawSweep(tc.Axes, unloaded, truss.solve(unloaded), tc.viewOf(solution));
+            trussui.drawSweep(tc.Axes, t, solution, tc.viewOf(solution));
+            tc.verifyEqual(char(tc.Axes.Visible), 'on');
+            tc.verifyEqual(tc.count('Type', 'text'), 3);
+        end
+
+        function manyRodsAreDrawnFaintExceptTheSelectedOne(tc)
+            t = truss.warrenBridge();                    % 15 rods
+            solution = truss.solve(t);
+            trussui.drawSweep(tc.Axes, t, solution, tc.viewOf(solution));
+            tc.verifyEqual(tc.count('Type', 'line', 'Marker', 'o'), 0);
+            tc.verifyEqual(tc.count('Type', 'text'), 0);
+            trussui.drawSweep(tc.Axes, t, solution, tc.viewOf(solution, 'selKind', 'rod', 'selIndex', 4));
+            label = findobj(tc.Axes, 'Type', 'text');
+            tc.verifyEqual(label.String, 'Rod 4');
+            tc.verifyEqual(tc.count('Type', 'line', 'Marker', 'o'), 1);
+            tc.verifyEqual(tc.count('Type', 'line', 'LineWidth', 3), 2);   % its two curves are the thick ones
+        end
     end
 end
