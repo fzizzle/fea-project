@@ -20,6 +20,8 @@ By ZIKRY Fred and CHEN Fangxin.
 | `report/truss_report.pdf` | Teaching report: how each step models the calculation, every matrix in full, diagrams and checks |
 | `report/truss_report.tex` | LaTeX source of the report (figures in `report/figures/`) |
 | `report/check_truss.py` | Independent check: stiffness method against the force method |
+| `report/truss_report_general.pdf` | Second report: the same method for a truss with any number of nodes, rods, supports and loads |
+| `report/general_figures.py` | Makes the numbers and figures of the second report with `truss_solver.py`, and checks them |
 
 ## Method
 
@@ -110,4 +112,4 @@ uv run python report/check_truss.py
 
 Open the notebooks in Jupyter or VS Code using the project's `.venv` as the kernel.
 
-To rebuild the report: `cd report && latexmk -pdf truss_report.tex`.
+To rebuild the reports: `cd report && latexmk -pdf truss_report.tex truss_report_general.tex`.

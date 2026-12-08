@@ -1,0 +1,28 @@
+\begin{tikzpicture}[x=3.0cm,y=3.0cm,fig]
+\draw[edge, line width=2.2pt] (0.0000,-1.0000) -- (-1.0000,-0.0000);
+\draw[edge, line width=2.2pt] (0.0000,-1.0000) -- (0.0000,-0.0000);
+\draw[edge, line width=2.2pt] (0.0000,-1.0000) -- (1.0000,-0.0000);
+\draw[edge, line width=2.2pt] (0.0000,-1.0000) -- (0.5000,-1.5000);
+\draw[edge, line width=2.2pt] (0.5000,-1.5000) -- (1.0000,-0.0000);
+\node[tag=edge] at (-0.5000,-0.5000) {1};
+\node[tag=edge] at (0.0000,-0.5000) {2};
+\node[tag=edge] at (0.4500,-0.5500) {3};
+\node[tag=edge] at (0.3600,-1.3600) {4};
+\node[tag=edge] at (0.7750,-0.6750) {5};
+\draw[force, ink, line width=1.6pt] (0.0000,-1.0000) -- (0.2250,-1.3897) node[lbl, left=2pt] {10 kN};
+\node[node A] at (0.0000,-1.0000) {};
+\node[lbl, left=5pt] at (0.0000,-1.0000) {$A$};
+\draw[edge, fill=fillc, line width=0.8pt] (-1.0000,-0.0000) ++(0,-3pt) -- ++(-5pt,-8pt) -- ++(10pt,0) -- cycle;
+\node[pin] at (-1.0000,-0.0000) {};
+\node[lbl, above=3pt] at (-1.0000,-0.0000) {$B$};
+\draw[edge, fill=fillc, line width=0.8pt] (0.0000,-0.0000) ++(0,-3pt) -- ++(-5pt,-8pt) -- ++(10pt,0) -- cycle;
+\node[pin] at (0.0000,-0.0000) {};
+\node[lbl, above=3pt] at (0.0000,-0.0000) {$C$};
+\draw[edge, fill=fillc, line width=0.8pt] (1.0000,-0.0000) ++(0,-3pt) -- ++(-5pt,-8pt) -- ++(10pt,0) -- cycle;
+\node[pin] at (1.0000,-0.0000) {};
+\node[lbl, above=3pt] at (1.0000,-0.0000) {$D$};
+\draw[edge, fill=fillc, line width=0.8pt] (0.5000,-1.5000) ++(0,-3pt) -- ++(-5pt,-8pt) -- ++(10pt,0) -- cycle;
+\draw[edge, line width=0.8pt] (0.5000,-1.5000) ++(-7pt,-13.5pt) -- ++(14pt,0);
+\node[pin] at (0.5000,-1.5000) {};
+\node[lbl, right=5pt] at (0.5000,-1.5000) {$E$};
+\end{tikzpicture}
