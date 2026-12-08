@@ -14,7 +14,8 @@ By ZIKRY Fred and CHEN Fangxin.
 | File | What it is |
 |---|---|
 | `truss_fea_simple.ipynb` | Main notebook: the stiffness method step by step, from geometry to rod stresses, with plots |
-| `truss_gui.py` | Interactive app: sliders for L, θ, E, S, P and α, with the solution and plots updating live |
+| `truss_gui.py` | Truss editor: build or change a truss with the mouse, with the solution and plots updating live |
+| `truss_solver.py` | The stiffness-method solver the editor uses, for any 2D truss |
 | `truss_fea.ipynb` | Earlier, longer version of the notebook |
 | `report/truss_report.pdf` | Teaching report: how each step models the calculation, every matrix in full, diagrams and checks |
 | `report/truss_report.tex` | LaTeX source of the report (figures in `report/figures/`) |
@@ -35,6 +36,28 @@ With the example data (L = 1 m, θ = 45°, E = 210 GPa, S = 1 cm², P = 10 kN, �
 | 1 (AB) | +6.07 kN | +60.7 MPa | tension |
 | 2 (AC) | +5.07 kN | +50.7 MPa | tension |
 | 3 (AD) | −0.999 kN | −9.99 MPa | compression |
+
+## The truss editor
+
+`truss_gui.py` opens on the handout's three-rod truss, with its sliders for L, θ, E, S, P and α.
+From there you can change anything, and the solution updates after every change.
+
+| To do this | Do this |
+|---|---|
+| Move a node | Drag it with the **Select** tool (key V) |
+| Add a node | **Add node** (N), then click |
+| Add a rod | **Add rod** (R), then click two nodes; clicking an empty spot puts a node there |
+| Remove a node or rod | **Delete** (X) and click it, or select it and press Delete |
+| Set a support or a load | Select the node, then use the Selection card: Free, Pinned or a roller, load size P and direction α |
+| Undo, redo | Ctrl+Z, Ctrl+Y |
+| Save or open a truss | Ctrl+S, Ctrl+O (a small JSON file you can also edit by hand) |
+
+Rods in tension are blue and rods in compression are pink, in the drawing, the table and the plot.
+The right-hand plot shows how every rod force changes as the load on one node turns through 360°.
+If the truss cannot carry load, the status line under the drawing says which node is loose.
+The list at the top of the sidebar has three more trusses to start from: a two-rod bracket, a Warren
+bridge and a cantilever. To add your own, write a function like `warren_bridge` in `truss_solver.py`
+and add it to `PRESETS`.
 
 ## Install on Windows
 
