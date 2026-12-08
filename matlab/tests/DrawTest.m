@@ -36,6 +36,11 @@ classdef DrawTest < matlab.unittest.TestCase
             info = trussui.drawTruss(tc.Axes, t, solution, tc.viewOf(solution));
             tc.verifyEqual(diff(tc.Axes.XLim) / pixels(1), diff(tc.Axes.YLim) / pixels(2), 'RelTol', 1e-9);
             tc.verifyEqual(info.mpp, diff(tc.Axes.XLim) / pixels(1), 'RelTol', 1e-9);
+            % The title and labels are in place now: the finished plot
+            % still has one scale, to within 1 %.
+            drawnow;
+            box = tc.Axes.InnerPosition(3:4);
+            tc.verifyEqual(diff(tc.Axes.XLim) / box(1), diff(tc.Axes.YLim) / box(2), 'RelTol', 0.01);
             tc.verifyEqual(info.limitsY, tc.Axes.XLim);
             tc.verifyEqual(info.limitsX, tc.Axes.YLim);
             tc.verifyEqual(char(tc.Axes.YDir), 'reverse');          % X points down
