@@ -58,11 +58,19 @@ classdef SliderRow < handle
     methods (Access = private)
         function moved(row, value)
             if ~row.Dragging
-                row.Dragging = true;
                 row.BeforeChange();
+                row.Dragging = true;
             end
+            % The slider keeps the value the drag began at until the mouse lets go, and
+            % MATLAB reports no release when the knob is let go at that same value. So a
+            % knob that has come back to it ends the drag; if the mouse moves on, that is
+            % a new drag.
+            returned = value == row.Slider.Value && row.Current ~= value;
             row.Current = value;
             row.Field.Value = value;
+            if returned
+                row.Dragging = false;
+            end
             row.OnChange(value);
         end
 
@@ -79,11 +87,12 @@ classdef SliderRow < handle
         function typed(row, value)
             % A typed value is clamped to the slider's range
             value = min(max(value, row.Slider.Limits(1)), row.Slider.Limits(2));
-            row.Field.Value = value;
             if value == row.Current
+                row.Field.Value = value;
                 return
             end
             row.BeforeChange();
+            row.Field.Value = value;
             row.Current = value;
             row.Slider.Value = value;
             row.OnChange(value);

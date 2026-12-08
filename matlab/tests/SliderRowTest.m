@@ -37,6 +37,32 @@ classdef SliderRowTest < matlab.uitest.TestCase
             tc.verifyEqual(tc.Row.Field.Value, changes(end));
         end
 
+        function theValueCanBeReadDuringADrag(tc)
+            window = tc.Window;
+            row = tc.Row;
+            setappdata(window, 'reads', zeros(0, 3));
+            row.OnChange = @(value) setappdata(window, 'reads', ...
+                [getappdata(window, 'reads'); value, row.Value, row.Field.Value]);
+            tc.drag(tc.Row.Slider, 210, 300);
+            reads = getappdata(window, 'reads');
+            tc.verifyGreaterThan(size(reads, 1), 1);
+            tc.verifyEqual(reads(:, 2), reads(:, 1));
+            tc.verifyEqual(reads(:, 3), reads(:, 1));
+        end
+
+        function aDragThatComesBackEndsWithoutARelease(tc)
+            start = tc.Row.Slider.Value;
+            fcn = tc.Row.Slider.ValueChangingFcn;
+            fcn(tc.Row.Slider, struct('Value', 300));
+            fcn(tc.Row.Slider, struct('Value', start));
+            tc.verifyEqual(getappdata(tc.Window, 'befores'), 1);
+            tc.verifyEqual(tc.Row.Value, start);
+            tc.Row.Value = 250;
+            tc.verifyEqual(tc.Row.Slider.Value, 250);
+            tc.drag(tc.Row.Slider, tc.Row.Value, 100);
+            tc.verifyEqual(getappdata(tc.Window, 'befores'), 2);
+        end
+
         function twoDragsAreTwoUndoSteps(tc)
             tc.drag(tc.Row.Slider, 210, 300);
             tc.drag(tc.Row.Slider, tc.Row.Value, 100);
