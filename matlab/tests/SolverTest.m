@@ -117,5 +117,28 @@ classdef SolverTest < matlab.unittest.TestCase
             tc.verifyEqual(solution.R(9:10), [0; 0]);
             tc.verifyEqual(solution.forces, plain.forces, 'RelTol', 1e-12);
         end
+
+        function theSweepMatchesPython(tc, preset)
+            [~, makers] = truss.presets();
+            expected = tc.Reference.cases(preset);
+            t = makers{preset}();
+            forces = truss.forcesAgainstLoadAngle(t, truss.solve(t), expected.sweep_node, ...
+                deg2rad(expected.sweep_degrees));
+            tc.verifyEqual(forces, expected.sweep_forces, 'RelTol', 1e-9, 'AbsTol', 1e-6);
+        end
+
+        function theSweepMatchesADirectSolveAtEveryAngle(tc)
+            t = truss.warrenBridge();
+            node = 3;
+            degrees = 0:15:345;
+            forces = truss.forcesAgainstLoadAngle(t, truss.solve(t), node, deg2rad(degrees));
+            tc.verifySize(forces, [15 24]);
+            for i = 1:numel(degrees)
+                turned = t;
+                turned.nodes(node).load_angle = degrees(i);
+                direct = truss.solve(turned);
+                tc.verifyEqual(forces(:, i), direct.forces, 'RelTol', 1e-9, 'AbsTol', 1e-6);
+            end
+        end
     end
 end
