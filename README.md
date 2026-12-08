@@ -7,7 +7,7 @@ the Tutorial 5 mini project. Node A hangs from the ceiling on three pin-jointed 
 the supports B, C and D, and a force P acts on A. The code finds the displacement of A, the
 support reactions, and the force and stress in each rod.
 
-By Fred Zikry and Chen Fangxin.
+By ZIKRY Fred and CHEN Fangxin.
 
 ## Contents
 
