@@ -1,21 +1,28 @@
-\begin{tikzpicture}[x=0.62cm,y=0.62cm,fig]
-  % blocks: (I,J) is the 2x2 block of node I with node J
-  \newcommand{\blk}[4]{\node[font=\sffamily\bfseries\small, text=ink, fill=#3, inner sep=1.5pt] at (2*#2+1,-2*#1-1) {#4};}
-  \newcommand{\fillblk}[4]{\fill[#3] (2*#2,-2*#1) rectangle (2*#2+2,-2*#1-2);}
-  \fillblk{0}{0}{fillc}{1+2+3}
-  \fillblk{0}{1}{accenttint}{1} \fillblk{1}{0}{accenttint}{1} \fillblk{1}{1}{accenttint}{1}
-  \fillblk{0}{2}{hottint}{2}    \fillblk{2}{0}{hottint}{2}    \fillblk{2}{2}{hottint}{2}
-  \fillblk{0}{3}{resulttint}{3} \fillblk{3}{0}{resulttint}{3} \fillblk{3}{3}{resulttint}{3}
-  \draw[fillc, line width=0.3pt] (0,0) grid[step=1] (8,-8);
-  \draw[edge, line width=0.9pt] (0,0) grid[step=2] (8,-8);
-  \blk{0}{0}{fillc}{1+2+3}
-  \blk{0}{1}{accenttint}{1} \blk{1}{0}{accenttint}{1} \blk{1}{1}{accenttint}{1}
-  \blk{0}{2}{hottint}{2}    \blk{2}{0}{hottint}{2}    \blk{2}{2}{hottint}{2}
-  \blk{0}{3}{resulttint}{3} \blk{3}{0}{resulttint}{3} \blk{3}{3}{resulttint}{3}
+\begin{tikzpicture}[x=1.05cm,y=1.05cm,fig]
+  % block (I,J) is the 2x2 block of node I with node J; every cell in it names the element matrices added there
+  \newcommand{\blk}[4]{%
+    \fill[#3] (2*#2,-2*#1) rectangle (2*#2+2,-2*#1-2);
+    \foreach \r in {0,1} { \foreach \c in {0,1} {
+      \node[font=\footnotesize, text=ink, align=center, inner sep=0pt] at (2*#2+\c+0.5,-2*#1-\r-0.5) {#4};
+    }}}
+  \blk{0}{0}{fillc}{$\Sigma$}
+  \blk{0}{1}{accenttint}{$K_1$} \blk{1}{0}{accenttint}{$K_1$} \blk{1}{1}{accenttint}{$K_1$}
+  \blk{0}{2}{hottint}{$K_2$}    \blk{2}{0}{hottint}{$K_2$}    \blk{2}{2}{hottint}{$K_2$}
+  \blk{0}{3}{resulttint}{$K_3$} \blk{3}{0}{resulttint}{$K_3$} \blk{3}{3}{resulttint}{$K_3$}
+  % cell lines (one per DOF) and heavier node-block lines
+  \draw[soft, line width=0.5pt] (0,0) grid[step=1] (8,-8);
+  \draw[ink, line width=1.2pt] (0,0) grid[step=2] (8,-8);
   \foreach \l [count=\i from 0] in {u_A,v_A,u_B,v_B,u_C,v_C,u_D,v_D} {
-    \node[lbl, font=\sffamily\scriptsize] at (\i+0.5,0.45) {$\l$};
-    \node[lbl, font=\sffamily\scriptsize, anchor=east] at (-0.1,-\i-0.5) {$\l$};
+    \node[lbl] at (\i+0.5,0.4) {$\l$};
+    \node[lbl, anchor=east] at (-0.1,-\i-0.5) {$\l$};
   }
-  \node[note, anchor=west, align=left] at (8.5,-1) {block $AA$: all three\\rods meet at $A$};
-  \node[note, anchor=west, align=left] at (8.5,-4) {blank blocks are zero:\\$B$, $C$, $D$ share no rod};
+  % key: which element matrix each colour comes from
+  \node[lbl, anchor=west, font=\sffamily\small\bfseries] at (8.4,-0.5) {Added from};
+  \foreach \col/\k/\rod [count=\n from 0] in {accenttint/1/rod 1 ($AB$), hottint/2/rod 2 ($AC$), resulttint/3/rod 3 ($AD$)} {
+    \fill[\col, draw=edge, line width=0.4pt] (8.45,-1.15-0.6*\n) rectangle ++(0.4,-0.4);
+    \node[lbl, anchor=west] at (8.95,-1.35-0.6*\n) {$[K_{\k}]$, \rod};
+  }
+  \fill[fillc, draw=edge, line width=0.4pt] (8.45,-2.95) rectangle ++(0.4,-0.4);
+  \node[lbl, anchor=west] at (8.95,-3.15) {$\Sigma=[K_1]+[K_2]+[K_3]$};
+  \node[note, anchor=west, align=left] at (8.4,-4.6) {blank cells are zero:\\$B$, $C$, $D$ share no rod};
 \end{tikzpicture}
