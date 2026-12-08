@@ -352,7 +352,7 @@ $K\mathbf q=\mathbf F+\mathbf R$ in blocks:
 \item \textbf{Get the reactions} from the supported rows: $\mathbf R_s=K_{sf}\,\mathbf q_f$ (Step 7).
 \end{enumerate}
 
-\begin{figure}[H]
+\begin{figure}[tbp]
 \centering
 \input{figures/reduction.tex}
 \caption{Reducing $K$: solve the bold block, cross out the shaded ones, and use the dashed one
@@ -372,7 +372,7 @@ Reduced system (MN/m, mm, kN; note $1\unit{MN/m}\times1\unit{mm}=1\unit{kN}$):
 \mathbf q^{\mathsf T}=\begin{bmatrix}0.2416&0.3367&0&0&0&0&0&0\end{bmatrix}\unit{mm}
 \]
 
-\begin{table}[H]
+\begin{table}[htb]
 \centering\small
 \begin{tabular}{@{}lccl@{}}
 \toprule
@@ -461,6 +461,7 @@ lengthen; rod 3 shortens, matching the signs of $N$.}
 \end{figure}
 
 % ==================================================================
+\needspace{9\baselineskip}
 \section{Step 10: rod forces against load direction}
 
 \keyidea{$K$ does not depend on the load, so it is built once. Because the model is linear,
