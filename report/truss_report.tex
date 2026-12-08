@@ -46,6 +46,12 @@
   note/.style={font=\sffamily\footnotesize, text=soft},
 }
 
+\makeatletter
+% Start a new page unless at least #1 of vertical space is left
+\newcommand{\needspace}[1]{\par\begingroup\setlength{\dimen@}{#1}%
+  \vskip\z@\@plus\dimen@\penalty -100\vskip\z@\@plus -\dimen@
+  \vskip\dimen@\penalty 9999\vskip -\dimen@\vskip\z@skip\endgroup}
+\makeatother
 \newcommand{\unit}[1]{\,\mathrm{#1}}
 \newcommand{\code}[1]{\texttt{\small #1}}
 \newcommand{\keyidea}[1]{\par\noindent\colorbox{accenttint!55}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
@@ -113,6 +119,7 @@ $P$, $\alpha$ & load size and direction (from $X$ towards $Y$) & 10.0, 30 & kN, 
 \caption{Input data. The handout gives no numbers, so these are example values.}
 \end{table}
 
+\needspace{7\baselineskip}
 \textbf{Conventions}
 \begin{itemize}
 \item Axes: $X$ down, $Y$ right, origin at $C$. Positive rod force $N$ = tension.
@@ -219,6 +226,7 @@ B_2=\begin{bmatrix}1&0&-1&0\end{bmatrix},\\
 B_3=\begin{bmatrix}0.707&-0.707&-0.707&0.707\end{bmatrix}
 \end{gather*}
 
+\needspace{17\baselineskip}
 \textbf{Element stiffness matrices} in MN/m. Rows and columns are labelled with the global DOFs
 they belong to, which is exactly where assembly will place them.
 \[
@@ -276,6 +284,7 @@ the rods that add into it.}
 \label{fig:assembly}
 \end{figure}
 
+\needspace{14\baselineskip}
 Adding $[K_1]$, $[K_2]$ and $[K_3]$ gives the global stiffness matrix in MN/m. The lines
 split the free DOFs of $A$ from the supported DOFs, ready for Step 6.
 \[
@@ -394,11 +403,11 @@ $\mathbf q_s=\mathbf 0$ and $\mathbf F_s=\mathbf 0$:
 \]
 
 \textbf{Elongations in full}, $\delta_i=B_i\,\mathbf q_{e,i}$ with $\mathbf q_{e,i}=(u_A,v_A,0,0)$ (mm):
-\begin{gather*}
-\delta_1=\begin{bmatrix}0.707&0.707&-0.707&-0.707\end{bmatrix}\!\begin{Bmatrix}0.2416\\0.3367\\0\\0\end{Bmatrix}=0.409,\\
-\delta_2=\begin{bmatrix}1&0&-1&0\end{bmatrix}\!\begin{Bmatrix}0.2416\\0.3367\\0\\0\end{Bmatrix}=0.242,\\
-\delta_3=\begin{bmatrix}0.707&-0.707&-0.707&0.707\end{bmatrix}\!\begin{Bmatrix}0.2416\\0.3367\\0\\0\end{Bmatrix}=-0.0673
-\end{gather*}
+\begin{align*}
+\delta_1&=\begin{bmatrix}0.707&0.707&-0.707&-0.707\end{bmatrix}\begin{bmatrix}0.2416&0.3367&0&0\end{bmatrix}^{\mathsf T}=0.409,\\
+\delta_2&=\begin{bmatrix}1&0&-1&0\end{bmatrix}\begin{bmatrix}0.2416&0.3367&0&0\end{bmatrix}^{\mathsf T}=0.242,\\
+\delta_3&=\begin{bmatrix}0.707&-0.707&-0.707&0.707\end{bmatrix}\begin{bmatrix}0.2416&0.3367&0&0\end{bmatrix}^{\mathsf T}=-0.0673
+\end{align*}
 
 \begin{table}[H]
 \centering\small
@@ -458,14 +467,6 @@ K_{ff}^{-1}=\begin{bmatrix}0.0279&0\\0&0.0673\end{bmatrix}\unit{mm/kN},\qquad
 \]
 The columns of $[C]$ are the coefficients $a_i$ and $b_i$ in Table~\ref{tab:sweep}.
 
-\begin{figure}[H]
-\centering
-\input{figures/sweep.tex}
-\caption{Axial force in each rod as the load turns ($P=10\unit{kN}$). Markers: $\alpha=30^\circ$
-(filled circle rod 1, open circle rod 2, square rod 3).}
-\label{fig:sweep}
-\end{figure}
-
 \begin{table}[H]
 \centering\small
 \begin{tabular}{@{}lccccc@{}}
@@ -480,6 +481,14 @@ Rod & $a_i$ & $b_i$ & $N$ at $\alpha=30^\circ$ & Peak $|N|$ & Peak tension at \\
 \caption{Coefficients and design values ($\theta=45^\circ$).\label{tab:sweep} If the load can point any way,
 size each rod for its peak, in tension and in compression.}
 \end{table}
+
+\begin{figure}[H]
+\centering
+\input{figures/sweep.tex}
+\caption{Axial force in each rod as the load turns ($P=10\unit{kN}$). Markers: $\alpha=30^\circ$
+(filled circle rod 1, open circle rod 2, square rod 3).}
+\label{fig:sweep}
+\end{figure}
 
 % ==================================================================
 \section{The GUI}
@@ -514,42 +523,6 @@ $\alpha$ & mix of the $X$ and $Y$ responses & follow the sine waves of Figure~\r
 \bottomrule
 \end{tabularx}
 \caption{Effect of each GUI slider.}
-\end{table}
-
-% ==================================================================
-\section{Checks}
-
-\begin{table}[H]
-\centering\small
-\begin{tabularx}{\linewidth}{@{}lYc@{}}
-\toprule
-Check & Result & \\
-\midrule
-Rigid-body modes & each row of $K$ sums to zero over its $u$ and over its $v$ columns, e.g.\ $35.85-7.42-21.0-7.42=0$ & \checkmark \\
-Global equilibrium & $\sum R_x+F_x=-4.29-5.07+0.706+8.66=0$; \ $\sum R_y+F_y=-4.29-0.706+5.00=0$ & \checkmark \\
-Force method & with $N_2$ as redundant, minimum complementary energy gives $N_2=(2-\sqrt2)F_x=5.07\unit{kN}$, $N_1=6.07$, $N_3=-0.999\unit{kN}$ & \checkmark \\
-Symmetric case & $\alpha=0$: $v_A=0$ and $N_1=N_3=2.93\unit{kN}$ & \checkmark \\
-Python & \code{report/check\_truss.py} reproduces both methods; they agree to $10^{-12}\unit{N}$ & \checkmark \\
-\bottomrule
-\end{tabularx}
-\caption{Independent checks of the results.}
-\end{table}
-
-% ==================================================================
-\section{Common mistakes}
-
-\begin{table}[H]
-\centering\small
-\begin{tabularx}{\linewidth}{@{}lYY@{}}
-\toprule
-Step & Mistake & Correct approach \\
-\midrule
-2 & \code{arctan(dY/dX)} for the rod angle & \code{atan2(dY, dX)}: keeps the quadrant, so rod 1 is $-135^\circ$, not $45^\circ$ (otherwise its tension flips to compression) \\
-4 & overwriting $K$ at shared DOFs & always add: block $AA$ receives all three rods \\
-6 & solving with the full $8\times8$ $K$ & impose supports first: the full $K$ is singular \\
-8 & reporting $\sigma$ as a value at a node & bar stress is constant along each rod \\
-\bottomrule
-\end{tabularx}
 \end{table}
 
 \end{document}
