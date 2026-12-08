@@ -36,7 +36,46 @@ With the example data (L = 1 m, θ = 45°, E = 210 GPa, S = 1 cm², P = 10 kN, �
 | 2 (AC) | +5.07 kN | +50.7 MPa | tension |
 | 3 (AD) | −0.999 kN | −9.99 MPa | compression |
 
-## Running it
+## Install on Windows
+
+Open **PowerShell** (Start menu → type "PowerShell"), paste the whole block below and press Enter.
+It installs [uv](https://docs.astral.sh/uv/) if needed, downloads the project to
+`%USERPROFILE%\fea-project`, installs Python and the dependencies, and opens the GUI.
+You don't need Python or Git installed beforehand.
+
+```powershell
+# 1. Install uv (it manages Python and the packages) if it is not already installed
+if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
+    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+    $env:Path = "$env:USERPROFILE\.local\bin;$env:Path"    # use uv in this window straight away
+}
+
+# 2. Download the project (skipped if the folder already exists)
+$project = "$env:USERPROFILE\fea-project"
+if (-not (Test-Path $project)) {
+    $zip = "$env:TEMP\fea-project.zip"
+    Invoke-WebRequest "https://github.com/fzizzle/fea-project/archive/refs/heads/main.zip" -OutFile $zip
+    Expand-Archive $zip -DestinationPath $env:TEMP -Force
+    Move-Item "$env:TEMP\fea-project-main" $project
+    Remove-Item $zip
+}
+
+# 3. Install Python 3.13 and the dependencies, then start the GUI
+Set-Location $project
+uv sync
+uv run python truss_gui.py
+```
+
+To open the GUI again later:
+
+```powershell
+cd $env:USERPROFILE\fea-project
+uv run python truss_gui.py
+```
+
+If you have Git, you can replace step 2 with `git clone https://github.com/fzizzle/fea-project.git $env:USERPROFILE\fea-project`.
+
+## Running it (macOS / Linux)
 
 The project uses [uv](https://docs.astral.sh/uv/) and Python 3.13 or later.
 
