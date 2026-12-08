@@ -732,6 +732,21 @@ classdef EditorTest < matlab.uitest.TestCase
             tc.verifyEqual(app.T.rods, [1 2]);
             tc.verifyEqual(app.StatusLabel.Text, '●  No supports: pin at least one node.');
         end
+
+        % ---------------------------------------------------------- speed
+
+        function anUpdateOfTheBridgeTakesLessThanHalfASecond(tc)
+            app = tc.App;
+            app.loadPreset('Warren bridge');
+            app.requestUpdate();                            % the first update after a change does more
+            started = tic;
+            for k = 1:10
+                app.requestUpdate();
+            end
+            each = toc(started) / 10;
+            fprintf('One update of the Warren bridge takes %.0f ms\n', each * 1e3);
+            tc.verifyLessThan(each, 0.5);
+        end
     end
 
     methods
