@@ -69,6 +69,53 @@ classdef FileTest < matlab.unittest.TestCase
             tc.verifyEqual(tc.refusal(lost), 'rod A-Z names a node that does not exist');
             tc.verifyEqual(tc.refusal(bare), 'the file does not hold a truss');
         end
+
+        function valuesOfTheWrongTypeAreRefused(tc)
+            % Each of these loaded before, and the truss then made every update throw
+            node = @(fields) ['{"nodes":[{"name":"A","X":1,"Y":0},{' fields '}],"rods":[["A","B"]]}'];
+            pair = '{"nodes":[{"name":"A","X":1,"Y":0},{"name":"B","X":0,"Y":0}],';
+            cases = {
+                node('"name":"B","X":"1.5","Y":0')                      % X is text
+                node('"name":"B","X":null,"Y":0')                       % X is empty
+                node('"name":"B","X":[1,2],"Y":0')                      % X is a list
+                node('"name":"B","X":true,"Y":0')                       % X is a truth value
+                node('"name":"B","X":0')                                % Y is missing
+                node('"name":"B","X":0,"Y":"0"')                        % Y is text
+                node('"name":"B","X":0,"Y":0,"load":"5"')               % the load is text
+                node('"name":"B","X":0,"Y":0,"load_angle":null')        % the load angle is empty
+                '{"nodes":[{"name":"","X":0,"Y":0}],"rods":[]}'         % the name is empty
+                '{"nodes":[{"name":2,"X":0,"Y":0}],"rods":[]}'          % the name is a number
+                [pair '"E_GPa":"210","rods":[]}']                       % E is text
+                [pair '"E_GPa":-210,"rods":[]}']                        % E is negative
+                [pair '"E_GPa":0,"rods":[]}']                           % E is zero
+                [pair '"S_cm2":null,"rods":[]}']                        % S is empty
+                [pair '"S_cm2":-1,"rods":[]}']                          % S is negative
+                [pair '"rods":[[1,2]]}']                                % rods by number
+                [pair '"rods":[["A"]]}']                                % a rod with one end
+                [pair '"rods":[["A","B","A"]]}']                        % a rod with three ends
+                [pair '"rods":["AB"]}']                                 % a rod that is one text
+                [pair '"rods":"AB"}']                                   % rods that are one text
+                '{"nodes":"A","rods":[]}'                               % nodes that are one text
+                '{"nodes":[1,2],"rods":[]}'                             % nodes that are numbers
+                };
+            for k = 1:numel(cases)
+                tc.verifyError(@() truss.fromData(jsondecode(cases{k})), 'truss:badFile', cases{k});
+            end
+            tc.verifyEqual(tc.refusal(cases{1}), 'node B: X is not a number');
+            tc.verifyEqual(tc.refusal(cases{7}), 'node B: load is not a number');
+            tc.verifyEqual(tc.refusal(cases{11}), 'E_GPa is not a positive number');
+            tc.verifyEqual(tc.refusal(cases{16}), 'the rods are not pairs of node names');
+            tc.verifyEqual(tc.refusal(cases{17}), 'rod 1 is not a pair of node names');
+        end
+
+        function goodFilesStillLoadAfterTheChecks(tc)
+            folder = fileparts(mfilename('fullpath'));
+            tc.verifyEqual(truss.load(fullfile(folder, 'python_warren_bridge.json')), truss.warrenBridge());
+            t = truss.handout();
+            path = tc.temporaryFile();
+            truss.save(t, path);
+            tc.verifyEqual(truss.load(path), t);
+        end
     end
 
     methods

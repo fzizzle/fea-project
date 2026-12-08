@@ -104,6 +104,17 @@ classdef DrawTest < matlab.unittest.TestCase
             tc.verifyEmpty(tc.Axes.Legend);
         end
 
+        function theDrawingCannotBePicked(tc)
+            t = truss.handout();
+            solution = truss.solve(t);
+            trussui.drawTruss(tc.Axes, t, solution, tc.viewOf(solution, 'selKind', 'node', 'selIndex', 1));
+            tc.assertNotEmpty(tc.Axes.Children);
+            tc.verifyEqual(unique(cellstr(get(tc.Axes.Children, 'PickableParts'))), {'none'});
+            tc.assertNotEmpty(tc.Axes.Legend);
+            tc.verifyEqual(char(tc.Axes.Legend.PickableParts), 'none');
+            tc.verifyNotEqual(char(tc.Axes.PickableParts), 'none');     % the axes itself takes the clicks
+        end
+
         function anUnsolvedTrussIsDrawnWithoutForces(tc)
             t = truss.handout();
             for k = 2:4

@@ -188,9 +188,6 @@ classdef TrussEditor < handle
                 'fontSize', app.FontSize, 'dragging', app.dragging());
             app.DrawnBox = app.TrussAxes.InnerPosition(3:4);
             info = trussui.drawTruss(app.TrussAxes, app.T, app.Solution, v);
-            % Clicks are read from the figure's callbacks. Let them pass through the drawing to
-            % the axes, which stays: a press on a mark that a redraw has just replaced is lost.
-            set(app.TrussAxes.Children, 'HitTest', 'off', 'PickableParts', 'none');
             app.GridStep = info.gridStep;
             app.MetresPerPixel = info.mpp;
             app.ViewLimits = struct('x', info.limitsX, 'y', info.limitsY);

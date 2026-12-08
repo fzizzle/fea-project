@@ -30,7 +30,7 @@ axis(ax, 'on');
 loadAngles = linspace(0, 2 * pi, 361);
 degrees = rad2deg(loadAngles);
 forces = truss.forcesAgainstLoadAngle(t, solution, node, loadAngles) / 1e3;      % kN
-now = t.nodes(node).load_angle;
+loadDirection = t.nodes(node).load_angle;
 largest = max(abs(solution.forces));
 numberOfRods = size(t.rods, 1);
 few = numberOfRods <= 8;
@@ -42,7 +42,7 @@ peak = max(max(abs(forces(:))), 1e-9);
 limits = [-1.15 * peak, 1.25 * peak];
 
 line(ax, [0 360], [0 0], 'Color', p.edge, 'LineWidth', 1);
-line(ax, [now now], limits, 'Color', p.soft, 'LineStyle', '--', 'LineWidth', 1);
+line(ax, [loadDirection loadDirection], limits, 'Color', p.soft, 'LineStyle', '--', 'LineWidth', 1);
 
 % Each curve is blue while the rod is in tension and pink while it is in compression
 for rod = 1:numberOfRods
@@ -76,7 +76,7 @@ for rod = 1:numberOfRods
     if isequal(colour, p.zero)
         colour = p.ink;
     end
-    line(ax, now, solution.forces(rod) / 1e3, 'Marker', 'o', 'MarkerSize', 7, 'MarkerFaceColor', 'w', ...
+    line(ax, loadDirection, solution.forces(rod) / 1e3, 'Marker', 'o', 'MarkerSize', 7, 'MarkerFaceColor', 'w', ...
         'MarkerEdgeColor', colour, 'LineWidth', 1.8, 'LineStyle', 'none');
     [top, i] = max(forces(rod, :));
     align = 'center';

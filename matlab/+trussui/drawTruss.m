@@ -223,6 +223,13 @@ if solution.ok && ~view.dragging
         'NumColumns', 2, 'FontSize', fontSize - 1, 'TextColor', p.soft, 'Color', 'w', 'EdgeColor', p.line, ...
         'AutoUpdate', 'off');
 end
+
+% Clicks belong to the axes, which stays. A redraw replaces everything drawn here, and a press on
+% an object that has just been deleted is lost, so nothing drawn here can be picked.
+set(ax.Children, 'PickableParts', 'none');
+if ~isempty(ax.Legend)
+    ax.Legend.PickableParts = 'none';
+end
 end
 
 function triangle(ax, x, y, marker, p)
