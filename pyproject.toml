@@ -1,6 +1,7 @@
 [project]
 name = "fea-project"
 version = "0.1.0"
+description = "Direct stiffness method for plane trusses: notebooks, a live truss editor and two LaTeX reports"
 requires-python = ">=3.13"
 dependencies = [
     "ipykernel>=7.4.0",
