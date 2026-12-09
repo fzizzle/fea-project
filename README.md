@@ -1,11 +1,13 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# FEA Project: Three-Rod Truss
+# FEA Project: Truss Stiffness Method
 
-A finite element analysis of a three-rod truss using the direct stiffness method, written for
-the Tutorial 5 mini project. Node A hangs from the ceiling on three pin-jointed rods that go to
-the supports B, C and D, and a force P acts on A. The code finds the displacement of A, the
-support reactions, and the force and stress in each rod.
+A finite element analysis of plane trusses using the direct stiffness method, written for the
+Tutorial 5 mini project. The handout's truss is the starting point: node A hangs from the ceiling
+on three pin-jointed rods that go to the supports B, C and D, and a force P acts on A. The code
+finds the displacements, the support reactions, and the force and stress in each rod. The truss
+editor and the second report extend the same method to any 2D truss: any number of nodes, rods,
+supports and loads.
 
 By ZIKRY Fred and CHEN Fangxin.
 
@@ -26,12 +28,13 @@ By ZIKRY Fred and CHEN Fangxin.
 ## Method
 
 1. Build node coordinates and rod connectivity; compute each rod's length and angle.
-2. Form each rod's 4×4 stiffness matrix and assemble the 8×8 global matrix K.
-3. Apply the pinned supports and the load, then solve the reduced system for the displacement of A.
+2. Form each rod's 4×4 stiffness matrix and assemble the global matrix K (2 rows per node: 8×8
+   for the handout truss).
+3. Apply the supports and the loads, then solve the reduced system for the free displacements.
 4. Recover the support reactions, rod elongations, axial forces and stresses.
 5. Sweep the load direction through 360° to find the peak force in each rod.
 
-With the example data (L = 1 m, θ = 45°, E = 210 GPa, S = 1 cm², P = 10 kN, α = 30°):
+For the handout truss with the example data (L = 1 m, θ = 45°, E = 210 GPa, S = 1 cm², P = 10 kN, α = 30°):
 
 | Rod | Axial force | Stress | State |
 |---|---|---|---|
@@ -60,6 +63,28 @@ If the truss cannot carry load, the status line under the drawing says which nod
 The list at the top of the sidebar has three more trusses to start from: a two-rod bracket, a Warren
 bridge and a cantilever. To add your own, write a function like `warren_bridge` in `truss_solver.py`
 and add it to `PRESETS`.
+
+## MATLAB version
+
+The `matlab/` folder holds the same solver and the same editor written in MATLAB (R2026b, no
+toolboxes needed). The MATLAB editor works like `truss_gui.py`, with the same tools and keys, and
+both apps read and write the same truss files.
+
+To run it, open MATLAB in the `matlab/` folder and type:
+
+```matlab
+TrussEditor
+```
+
+| Path | What it is |
+|---|---|
+| `matlab/TrussEditor.m` | The editor |
+| `matlab/+truss/` | The truss model and the stiffness-method solver, for example `s = truss.solve(truss.handout())` |
+| `matlab/+trussui/` | The drawing code of the editor |
+| `matlab/tests/` | The tests, run with `matlab/run_tests.sh` |
+
+The MATLAB solver is tested against numbers from `truss_solver.py`, which
+`matlab/tests/make_reference.py` writes to `matlab/tests/reference.json`.
 
 ## Install on Windows
 
@@ -100,15 +125,40 @@ uv run python truss_gui.py
 
 If you have Git, you can replace step 2 with `git clone https://github.com/fzizzle/fea-project.git $env:USERPROFILE\fea-project`.
 
+### Update to the latest version
+
+Step 2 above skips the download when the folder already exists, so running the install block again
+keeps your old copy. To get the latest version, paste this block instead. It downloads `main` again
+and copies it over your folder: the project's own files are replaced, and files you added
+(such as saved trusses) are kept.
+
+```powershell
+$project = "$env:USERPROFILE\fea-project"
+$zip = "$env:TEMP\fea-project.zip"
+Invoke-WebRequest "https://github.com/fzizzle/fea-project/archive/refs/heads/main.zip" -OutFile $zip
+Remove-Item "$env:TEMP\fea-project-main" -Recurse -Force -ErrorAction SilentlyContinue
+Expand-Archive $zip -DestinationPath $env:TEMP -Force
+Copy-Item "$env:TEMP\fea-project-main\*" $project -Recurse -Force
+Remove-Item $zip, "$env:TEMP\fea-project-main" -Recurse -Force
+Set-Location $project
+uv sync
+uv run python truss_gui.py
+```
+
+If you installed with Git, run `git pull` in the folder instead, then `uv sync`.
+
 ## Running it (macOS / Linux)
 
 The project uses [uv](https://docs.astral.sh/uv/) and Python 3.13 or later.
 
 ```bash
-uv sync                       # install numpy, matplotlib, sympy and ipykernel
-uv run python truss_gui.py    # launch the GUI (needs Tk, included with most Python installs)
-uv run python report/check_truss.py
+uv sync                                 # install numpy, matplotlib, sympy and ipykernel
+uv run python truss_gui.py              # launch the truss editor (needs Tk, included with most Python installs)
+uv run python report/check_truss.py     # check the handout truss against the force method
+uv run python report/general_figures.py # remake the second report's figures and numbers, with checks
 ```
+
+To update, run `git pull` and then `uv sync`.
 
 Open the notebooks in Jupyter or VS Code using the project's `.venv` as the kernel.
 

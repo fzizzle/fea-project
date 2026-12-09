@@ -1,0 +1,140 @@
+{
+  "E_GPa": 210.0,
+  "S_cm2": 1.0,
+  "nodes": [
+    {
+      "name": "A",
+      "X": 1.0,
+      "Y": 0.0,
+      "support": "pinned",
+      "load": 0.0,
+      "load_angle": 0.0
+    },
+    {
+      "name": "B",
+      "X": 1.0,
+      "Y": 1.0,
+      "support": "free",
+      "load": 10.0,
+      "load_angle": 0.0
+    },
+    {
+      "name": "C",
+      "X": 1.0,
+      "Y": 2.0,
+      "support": "free",
+      "load": 10.0,
+      "load_angle": 0.0
+    },
+    {
+      "name": "D",
+      "X": 1.0,
+      "Y": 3.0,
+      "support": "free",
+      "load": 10.0,
+      "load_angle": 0.0
+    },
+    {
+      "name": "E",
+      "X": 1.0,
+      "Y": 4.0,
+      "support": "slide_y",
+      "load": 0.0,
+      "load_angle": 0.0
+    },
+    {
+      "name": "F",
+      "X": 0.0,
+      "Y": 0.5,
+      "support": "free",
+      "load": 0.0,
+      "load_angle": 0.0
+    },
+    {
+      "name": "G",
+      "X": 0.0,
+      "Y": 1.5,
+      "support": "free",
+      "load": 0.0,
+      "load_angle": 0.0
+    },
+    {
+      "name": "H",
+      "X": 0.0,
+      "Y": 2.5,
+      "support": "free",
+      "load": 0.0,
+      "load_angle": 0.0
+    },
+    {
+      "name": "I",
+      "X": 0.0,
+      "Y": 3.5,
+      "support": "free",
+      "load": 0.0,
+      "load_angle": 0.0
+    }
+  ],
+  "rods": [
+    [
+      "A",
+      "B"
+    ],
+    [
+      "A",
+      "F"
+    ],
+    [
+      "F",
+      "B"
+    ],
+    [
+      "B",
+      "C"
+    ],
+    [
+      "B",
+      "G"
+    ],
+    [
+      "G",
+      "C"
+    ],
+    [
+      "C",
+      "D"
+    ],
+    [
+      "C",
+      "H"
+    ],
+    [
+      "H",
+      "D"
+    ],
+    [
+      "D",
+      "E"
+    ],
+    [
+      "D",
+      "I"
+    ],
+    [
+      "I",
+      "E"
+    ],
+    [
+      "F",
+      "G"
+    ],
+    [
+      "G",
+      "H"
+    ],
+    [
+      "H",
+      "I"
+    ]
+  ]
+}
