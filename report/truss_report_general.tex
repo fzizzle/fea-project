@@ -2,7 +2,7 @@
 
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
-\usepackage[margin=2.3cm]{geometry}
+\usepackage[margin=2cm]{geometry}
 \usepackage{microtype}
 \usepackage{amsmath,amssymb,mathtools}
 \usepackage{booktabs,tabularx,array}
@@ -223,21 +223,9 @@ The truss editor saves exactly these two lists, as a text file that can also be 
 % ==================================================================
 \section{Step 2: geometry}
 
-The formulas are those of the first report, applied to every rod in the list.
-
-\begin{table}[H]
-\centering\small
-\caption{Geometry of a rod from its end nodes $a$ and $b$.}
-\begin{tabularx}{\linewidth}{@{}lYl@{}}
-\toprule
-Quantity & Formula & Meaning \\
-\midrule
-Rod length & $L_e=\sqrt{(X_b-X_a)^2+(Y_b-Y_a)^2}$ & distance between end nodes \\
-Rod angle & $\varphi=\operatorname{atan2}(Y_b-Y_a,\;X_b-X_a)$ & measured from $+X$ towards $+Y$ \\
-Direction cosines & $c=\cos\varphi,\quad s=\sin\varphi$ & unit vector $\mathbf e=(c,s)$ from $a$ to $b$ \\
-\bottomrule
-\end{tabularx}
-\end{table}
+Each rod gets the formulas of the first report: length $L_e=\sqrt{(X_b-X_a)^2+(Y_b-Y_a)^2}$,
+angle $\varphi=\operatorname{atan2}(Y_b-Y_a,\;X_b-X_a)$ measured from $+X$ towards $+Y$, and direction
+cosines $c=\cos\varphi$, $s=\sin\varphi$, the components of the unit vector $\mathbf e$ from $a$ to $b$.
 
 \begin{table}[H]
 \centering\small

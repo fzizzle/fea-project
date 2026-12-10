@@ -2,7 +2,7 @@
 
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
-\usepackage[margin=2.3cm]{geometry}
+\usepackage[margin=2cm]{geometry}
 \usepackage{microtype}
 \usepackage{amsmath,amssymb,mathtools}
 \usepackage{booktabs,tabularx,array}
@@ -374,7 +374,7 @@ $K\mathbf q=\mathbf F+\mathbf R$ in blocks:
 \item \textbf{Get the reactions} from the supported rows: $\mathbf R_s=K_{sf}\,\mathbf q_f$ (Step 7).
 \end{enumerate}
 
-\begin{figure}[tbp]
+\begin{figure}[H]
 \centering
 \input{figures/reduction.tex}
 \caption{Reducing $K$: solve the bold block, cross out the shaded ones, and use the dashed one
@@ -394,7 +394,7 @@ Reduced system (MN/m, mm, kN; note $1\unit{MN/m}\times1\unit{mm}=1\unit{kN}$):
 \mathbf q^{\mathsf T}=\begin{bmatrix}0.2416&0.3367&0&0&0&0&0&0\end{bmatrix}\unit{mm}
 \end{equation}
 
-\begin{table}[htb]
+\begin{table}[H]
 \centering\small
 \caption{Displacement of $A$. $A$ moves further sideways although $F_y<F_x$, because the truss
 is 2.4 times less stiff along $Y$ (rod 2 gives no lateral stiffness).}
@@ -518,7 +518,6 @@ lengthen; rod 3 shortens, matching the signs of $N$.}
 \end{figure}
 
 % ==================================================================
-\needspace{9\baselineskip}
 \section{Step 10: rod forces against load direction}
 
 \keyidea{$K$ does not depend on the load, so it is built once. Because the model is linear,

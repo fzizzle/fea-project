@@ -148,8 +148,8 @@ if __name__ == "__main__":
     print("peak tension at ", np.degrees(np.arctan2(coefficients[:, 1], coefficients[:, 0])) % 360)
 
     names = {"A": "left=5pt", "B": "left=7pt", "C": "left=7pt", "D": "right=7pt", "E": "right=5pt", "load": "left=2pt"}
-    draw(example, "general_truss", 3.0, name_at=names, label_at={2: 0.45, 3: 0.72, 4: 0.55})
-    draw(example, "general_solved", 3.0, solved, scale=300, name_at=names, label_at={2: 0.4, 3: 0.72, 4: 0.6},
+    draw(example, "general_truss", 2.6, name_at=names, label_at={2: 0.45, 3: 0.72, 4: 0.55})
+    draw(example, "general_solved", 2.6, solved, scale=300, name_at=names, label_at={2: 0.4, 3: 0.72, 4: 0.6},
          note=r"\node[note, anchor=west, align=left] at (0.82,-0.95) {displacements\\drawn $\times300$;\\dotted: before\\loading};")
     write_K(example, solved)
 
@@ -163,5 +163,5 @@ if __name__ == "__main__":
     assert abs(solved_bridge.forces[GH] / 1e3 + 20) < 1e-9
     below = ({name: "below left=3pt" for name in "BCD"} | {"A": "left=5pt", "E": "right=5pt"}
              | {"F": "above left=1pt", "G": "above=4pt", "H": "above=4pt", "I": "above right=1pt"})
-    draw(bridge, "general_bridge", 2.7, solved_bridge, scale=50, name_at=below | {"load": "below"}, arrow=0.5)
+    draw(bridge, "general_bridge", 2.45, solved_bridge, scale=50, name_at=below | {"load": "below"}, arrow=0.5)
     print("\nfigures written to", FIGURES)
