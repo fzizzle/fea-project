@@ -24,6 +24,7 @@ By ZIKRY Fred and CHEN Fangxin.
 | `report/check_truss.py` | Independent check: stiffness method against the force method |
 | `report/truss_report_general.pdf` | Second report: the same method for a truss with any number of nodes, rods, supports and loads |
 | `report/general_figures.py` | Makes the numbers and figures of the second report with `truss_solver.py`, and checks them |
+| `report/defence_brief.pdf` | Defence brief: how each part of the stiffness method works, in bullet points |
 
 ## Method
 

@@ -1,0 +1,252 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage[colorlinks=true,linkcolor=accent,urlcolor=accent]{hyperref}
+
+\definecolor{ink}{HTML}{2B3040}
+\definecolor{soft}{HTML}{5C6579}
+\definecolor{accent}{HTML}{3F7EE8}
+
+\titleformat{\section}{\large\bfseries\color{ink}}{\thesection}{0.8em}{}
+\titlespacing*{\section}{0pt}{12pt}{3pt}
+\newcommand{\step}[1]{\hfill{\normalsize\mdseries\color{soft}#1}}
+
+\newcommand{\unit}[1]{\,\mathrm{#1}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\setlist{nosep,leftmargin=1.3em,itemsep=2pt}
+\setlist[itemize,2]{label=--}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+
+\title{\textbf{Finite Element Analysis:}\\[2pt]\textbf{Defence Brief, Truss Stiffness Method}}
+\author{ZIKRY Fred \and CHEN Fangxin}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+% ==================================================================
+\section{Model and degrees of freedom \step{Steps 0--1}}
+
+\begin{itemize}
+\item A truss is two lists: nodes (position $X$, $Y$, support, load) and rods (end nodes $a$, $b$).
+  Every later quantity is computed from them.
+\item Each rod is one two-node bar element, and the nodes are the pin joints.
+\item The assumptions that make a rod a bar element:
+  \begin{itemize}
+  \item pin joints, so a rod carries axial force only;
+  \item linear elastic material;
+  \item small displacements, so equilibrium is written on the undeformed shape;
+  \item loads applied only at the joints.
+  \end{itemize}
+\item One element per rod is exact: an end-loaded bar has constant strain, which the element
+  represents exactly. Refining the mesh changes nothing.
+\item Each node has two DOFs: $u$ along $X$ and $v$ along $Y$. Node $i$ owns DOFs $2i$ and $2i+1$,
+  so $n$ nodes give $2n$ DOFs (8 for the three-rod truss).
+\item Axes: $X$ down, $Y$ right. A positive rod force $N$ is tension.
+\item The three-rod truss is statically indeterminate to degree 1: three unknown rod forces and two
+  equilibrium equations at $A$. Equilibrium alone cannot solve it. The stiffness method adds
+  compatibility and Hooke's law, so it solves determinate and indeterminate trusses with the same steps.
+\end{itemize}
+
+% ==================================================================
+\section{Geometry of a rod \step{Step 2}}
+
+\begin{itemize}
+\item Length: $L_e=\sqrt{(X_b-X_a)^2+(Y_b-Y_a)^2}$.
+\item Angle: $\varphi=\operatorname{atan2}(Y_b-Y_a,\;X_b-X_a)$, measured from $+X$ towards $+Y$.
+\item Direction cosines: $c=\cos\varphi$ and $s=\sin\varphi$ form the unit vector $\mathbf e=(c,s)$
+  from $a$ to $b$.
+\item $L_e$, $c$ and $s$ are the only geometric inputs to the element.
+\item Why \code{atan2} and not $\arctan(\Delta Y/\Delta X)$:
+  \begin{itemize}
+  \item $\arctan$ loses the quadrant, so rod 1 would get $45^\circ$ instead of $-135^\circ$;
+  \item $[K_e]$ would not change, because it contains only $c^2$, $cs$ and $s^2$;
+  \item but $B$ would change sign, and so would $\delta$ and $N$: tension would come out as compression.
+  \end{itemize}
+\end{itemize}
+
+% ==================================================================
+\section{Element stiffness matrix \step{Step 3}}
+
+\begin{itemize}
+\item Three physical relations, one per modelling idea:
+  \begin{itemize}
+  \item \textbf{Compatibility:} $\delta=c\,(u_b-u_a)+s\,(v_b-v_a)=B\,\mathbf q_e$, with
+    $B=[-c\ \ {-s}\ \ c\ \ s]$. Only the relative end movement along the rod changes its length;
+    movement across the rod does not, to first order.
+  \item \textbf{Hooke's law:} $N=\dfrac{ES}{L_e}\,\delta$. The rod acts as an axial spring of
+    stiffness $ES/L_e$.
+  \item \textbf{Equilibrium:} $\mathbf f_a=-N\mathbf e$ and $\mathbf f_b=+N\mathbf e$, that is
+    $\mathbf f_e=B^{\mathsf T}N$.
+  \end{itemize}
+\item Chaining them: $\mathbf f_e=B^{\mathsf T}\frac{ES}{L_e}B\,\mathbf q_e$, so
+  \[
+  [K_e]=\frac{ES}{L_e}\,B^{\mathsf T}B=
+  \begin{bmatrix}\phantom{-}k_e&-k_e\\-k_e&\phantom{-}k_e\end{bmatrix},\qquad
+  k_e=\frac{ES}{L_e}\begin{bmatrix}c^2&cs\\cs&s^2\end{bmatrix},
+  \]
+  with DOFs ordered $(u_a,v_a,u_b,v_b)$.
+\item Same matrix by rotation. In the rod's own axis there is one DOF per end:
+  \[
+  [k]=\frac{ES}{L_e}\begin{bmatrix}1&-1\\-1&1\end{bmatrix},\qquad
+  [T]=\begin{bmatrix}c&s&0&0\\0&0&c&s\end{bmatrix},\qquad
+  [K_e]=[T]^{\mathsf T}[k]\,[T].
+  \]
+  $[T]$ projects the global end displacements onto the rod axis, and $[T]^{\mathsf T}$ turns the
+  axial end forces back into global components.
+\item $[K_e]$ is symmetric because it has the form $B^{\mathsf T}B$.
+\item $[K_e]$ has rank 1, so it is singular. A lone rod resists only stretching: it can translate
+  and rotate freely.
+\item $[K_e]$ depends only on the rod's own $L_e$, $\varphi$ and $ES$, not on the truss it belongs to.
+\end{itemize}
+
+% ==================================================================
+\section{Assembly \step{Step 4}}
+
+\begin{itemize}
+\item Two facts at a joint:
+  \begin{itemize}
+  \item all rods meeting there share the joint's displacement (compatibility);
+  \item their end forces add up to the external load (equilibrium).
+  \end{itemize}
+  So the element matrices are \emph{added}, never overwritten.
+\item Rod $(a,b)$ maps to the global DOFs $(2a,\ 2a+1,\ 2b,\ 2b+1)$.
+\item Assembly rule: $K_{d_i d_j}\mathrel{+}=(K_e)_{ij}$ for $i,j=1,\dots,4$.
+\item The loop starts from $K=0$ of size $2n\times2n$ and is the same for any number of nodes and rods.
+\item In $2\times2$ blocks:
+  \begin{itemize}
+  \item $K_{ii}$ is the sum of $k_e$ over the rods at node $i$;
+  \item $K_{ij}=-k_e$ if rod $e$ joins nodes $i$ and $j$, and $0$ otherwise.
+  \end{itemize}
+  So $K$ shows how the truss is connected, and in a large truss most of $K$ is zero.
+\item $K$ is symmetric.
+\item Before supports are applied, $K$ is singular: a plane truss can translate along $X$, translate
+  along $Y$ and rotate without stretching any rod, so $K$ has at least three zero eigenvalues.
+\end{itemize}
+
+% ==================================================================
+\section{Boundary conditions and loads \step{Step 5}}
+
+\begin{itemize}
+\item Each DOF has either a known displacement (support) or a known force (load, zero if the node is
+  unloaded), never both.
+\item Supports:
+  \begin{itemize}
+  \item pinned: $u$ and $v$ fixed;
+  \item roller: one of $u$, $v$ fixed;
+  \item free: neither fixed.
+  \end{itemize}
+  The list of free DOFs is read from the support of each node.
+\item Load vector: $F_{2i}=P_i\cos\alpha_i$ and $F_{2i+1}=P_i\sin\alpha_i$, with $\alpha$ measured from $X$
+  towards $Y$.
+\item The reactions are unknown forces at the supported DOFs:
+  \[
+  K\mathbf q=\mathbf F+\mathbf R,\qquad
+  \begin{bmatrix}K_{ff}&K_{fs}\\K_{sf}&K_{ss}\end{bmatrix}
+  \begin{Bmatrix}\mathbf q_f\\ \mathbf q_s\end{Bmatrix}
+  =\begin{Bmatrix}\mathbf F_f\\ \mathbf F_s\end{Bmatrix}+
+  \begin{Bmatrix}\mathbf 0\\ \mathbf R_s\end{Bmatrix}.
+  \]
+\item The supports do not move ($\mathbf q_s=\mathbf 0$), so the supported columns drop out.
+\item The free rows contain no unknown reactions, so they form the reduced system
+  $K_{ff}\,\mathbf q_f=\mathbf F_f$.
+\item Reducing is the same as deleting the supported rows and columns of $K$. In code this is
+  \code{K[np.ix\_(free\_dofs, free\_dofs)]}, which works even when the free DOFs are not next to each other.
+\item The supports remove the rigid-body motions, which makes $K_{ff}$ invertible.
+\item A zero eigenvalue of $K_{ff}$ means a mechanism. Its eigenvector is a movement that stretches
+  no rod.
+\end{itemize}
+
+% ==================================================================
+\section{Solution \step{Step 6}}
+
+\begin{itemize}
+\item The solver solves $K_{ff}\,\mathbf q_f=\mathbf F_f$ as a linear system, which costs less than
+  forming $K_{ff}^{-1}$.
+\item For the three-rod truss, $K_{ff}$ is $2\times2$ and diagonal:
+  $K_{AA}=\frac{ES}{L}\operatorname{diag}(1+2\cos^3\theta,\ 2\cos\theta\sin^2\theta)$.
+  \begin{itemize}
+  \item Rods 1 and 3 are mirror images about $X$, so their off-diagonal terms cancel.
+  \item The solution is therefore $u_A=F_x/K_{11}$ and $v_A=F_y/K_{22}$.
+  \end{itemize}
+\item The free values are put back into the full vector $\mathbf q$, with zeros at the supported DOFs.
+\item Units: $1\unit{MN/m}\times1\unit{mm}=1\unit{kN}$, so working in MN/m, mm and kN needs no
+  conversion factors.
+\end{itemize}
+
+% ==================================================================
+\section{Reactions \step{Step 7}}
+
+\begin{itemize}
+\item Reactions: $\mathbf R=K\mathbf q-\mathbf F$, from the full system.
+\item Subtracting $\mathbf F$ accounts for a load applied directly at a support.
+\item $\mathbf R$ is zero at the free DOFs.
+\item With $\mathbf q_s=\mathbf 0$ and no load at the supports, this reduces to
+  $\mathbf R_s=K_{sf}\,\mathbf q_f$. Only the bottom-left block of $K$ is needed.
+\end{itemize}
+
+% ==================================================================
+\section{Rod forces and stresses \step{Step 8}}
+
+\begin{itemize}
+\item Gather the rod's four end displacements $\mathbf q_e$ from $\mathbf q$, then apply the Step 3
+  relations forwards.
+\item Elongation: $\delta=B\,\mathbf q_e=c\,(u_b-u_a)+s\,(v_b-v_a)$.
+  \begin{itemize}
+  \item This holds for any rod, including one with both ends free to move.
+  \item When end $b$ is a support, it reduces to $\delta=-(c\,u_a+s\,v_a)$.
+  \end{itemize}
+\item Axial force: $N=\frac{ES}{L_e}\,\delta$. $\delta>0$ means the rod lengthens and $N>0$
+  (tension); $\delta<0$ means compression.
+\item Stress: $\sigma=N/S$. It is constant along the rod, because a bar element has linear
+  displacement and so constant strain.
+\end{itemize}
+
+% ==================================================================
+\section{Deformed shape \step{Step 9}}
+
+\begin{itemize}
+\item Each node is drawn at $\mathbf x_n+\lambda\,\mathbf q_n$. The scale factor ($\lambda=300$) is
+  needed because the displacements are fractions of a millimetre.
+\item The rods are drawn straight between the displaced nodes. This is exact: a bar element's shape
+  functions are linear, so the displacement varies linearly along the rod.
+\end{itemize}
+
+% ==================================================================
+\section{Load-direction sweep \step{Step 10}}
+
+\begin{itemize}
+\item $K$ does not depend on the load, so it is assembled and reduced once for all load angles.
+\item The model is linear, so load cases superpose. For a load $P$ at angle $\alpha$ on one node:
+  \[
+  \mathbf q(\alpha)=P\,(\cos\alpha\,\mathbf q_X+\sin\alpha\,\mathbf q_Y),
+  \]
+  where $\mathbf q_X$ and $\mathbf q_Y$ are the solutions for a unit load along $X$ and along $Y$.
+\item Rod forces follow the same rule:
+  \[
+  N_i(\alpha)=N_i^0+P\,(a_i\cos\alpha+b_i\sin\alpha),
+  \]
+  \begin{itemize}
+  \item $a_i$, $b_i$: force in rod $i$ per unit load along $X$ and along $Y$;
+  \item $N_i^0$: force from any other loads, which do not turn ($N_i^0=0$ in the three-rod truss).
+  \end{itemize}
+\item Two matrices describe the response to a unit load:
+  \begin{itemize}
+  \item the flexibility matrix $K_{ff}^{-1}$ gives the displacement per unit load;
+  \item the influence matrix $[C]$, whose columns are $a_i$ and $b_i$, gives the rod forces per unit load.
+  \end{itemize}
+\item Each $N_i(\alpha)$ is a sine wave of amplitude $P\sqrt{a_i^2+b_i^2}$. Its peak tension is at
+  $\alpha=\operatorname{atan2}(b_i,a_i)$, and its peak compression is $180^\circ$ later.
+\item The whole sweep needs at most three solves with the same $K_{ff}$: $\mathbf q_X$, $\mathbf q_Y$,
+  and the other loads. The number of angles plotted does not change this.
+\end{itemize}
+
+\end{document}

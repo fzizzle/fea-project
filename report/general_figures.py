@@ -32,11 +32,12 @@ def point(X, Y):
     return f"({Y:.4f},{-X:.4f})"
 
 
-def support_symbol(node, where):
+def support_symbol(node, where, side=-1):
+    """The support drawn on the side away from the node's rods: side=-1 below the node, +1 above it."""
     if node.support in ("pinned", "slide_y"):
-        lines = [rf"\draw[edge, fill=fillc, line width=0.8pt] {where} ++(0,-3pt) -- ++(-5pt,-8pt) -- ++(10pt,0) -- cycle;"]
+        lines = [rf"\draw[edge, fill=fillc, line width=0.8pt] {where} ++(0,{3 * side}pt) -- ++(-5pt,{8 * side}pt) -- ++(10pt,0) -- cycle;"]
         if node.support == "slide_y":
-            lines.append(rf"\draw[edge, line width=0.8pt] {where} ++(-7pt,-13.5pt) -- ++(14pt,0);")
+            lines.append(rf"\draw[edge, line width=0.8pt] {where} ++(-7pt,{13.5 * side}pt) -- ++(14pt,0);")
         return lines
     if node.support == "slide_x":
         return [rf"\draw[edge, fill=fillc, line width=0.8pt] {where} ++(-3pt,0) -- ++(-8pt,5pt) -- ++(0,-10pt) -- cycle;",
@@ -72,7 +73,9 @@ def draw(truss, name, unit, solution=None, scale=1.0, label_at=None, name_at=Non
     heaviest = max(node.load for node in truss.nodes)
     for index, node in enumerate(truss.nodes):
         where = point(*drawn[index])
-        out += support_symbol(node, where)
+        # Rods that leave the node downwards (towards +X) hang from it, so its support goes above
+        rods_down = sum(true[b if a == index else a][0] - true[index][0] for a, b in truss.rods if index in (a, b))
+        out += support_symbol(node, where, side=+1 if rods_down > 0 else -1)
         if node.load > 0:
             length = arrow * (0.5 + 0.5 * node.load / heaviest)
             angle = np.radians(node.load_angle)
@@ -144,7 +147,7 @@ if __name__ == "__main__":
     print("peak |N| (kN)   ", example.nodes[0].load * np.hypot(*coefficients.T))
     print("peak tension at ", np.degrees(np.arctan2(coefficients[:, 1], coefficients[:, 0])) % 360)
 
-    names = {"A": "left=5pt", "B": "above=3pt", "C": "above=3pt", "D": "above=3pt", "E": "right=5pt", "load": "left=2pt"}
+    names = {"A": "left=5pt", "B": "left=7pt", "C": "left=7pt", "D": "right=7pt", "E": "right=5pt", "load": "left=2pt"}
     draw(example, "general_truss", 3.0, name_at=names, label_at={2: 0.45, 3: 0.72, 4: 0.55})
     draw(example, "general_solved", 3.0, solved, scale=300, name_at=names, label_at={2: 0.4, 3: 0.72, 4: 0.6},
          note=r"\node[note, anchor=west, align=left] at (0.82,-0.95) {displacements\\drawn $\times300$;\\dotted: before\\loading};")

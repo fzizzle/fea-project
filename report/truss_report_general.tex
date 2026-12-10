@@ -13,7 +13,7 @@
 \usepackage{xcolor}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,patterns,backgrounds,calc,decorations.pathreplacing}
-\usepackage[colorlinks=true,linkcolor=accent,urlcolor=accent]{hyperref}
+\usepackage[colorlinks=true,linkcolor=accent,urlcolor=accent,citecolor=accent]{hyperref}
 
 % ------------------------------------------------------------------ palette
 \definecolor{ground}{HTML}{F7F8FB}
@@ -67,10 +67,12 @@
 \setlist{nosep,leftmargin=1.3em}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{5pt}
+\setcounter{secnumdepth}{0}
+\captionsetup[table]{position=top}
 
 \title{\textbf{Finite Element Analysis:}\\[2pt]\textbf{Stiffness Method for a Truss of Any Shape}}
 \author{ZIKRY Fred \and CHEN Fangxin}
-\date{December 2026}
+\date{Tutorial 5 mini project\\[2pt]December 2026}
 
 \begin{document}
 \maketitle
@@ -78,23 +80,27 @@
 % ==================================================================
 \section{Overview}
 
-The first report, \emph{Truss Stiffness Method Analysis}, solves one truss: node $A$ on three rods,
-with three pinned supports. Its code names the four nodes and knows which two DOFs are free.
-This report describes the same method written so that nothing about the truss is fixed in advance.
+The first report, \emph{Stiffness Method for a Three-Rod Truss}, solves one truss: node $A$ on three
+rods, with three pinned supports. Its code names the four nodes and knows which two DOFs are free.
+Here the same method is written so that nothing about the truss is fixed in advance: the solver
+\code{truss\_solver.py} takes any list of nodes and rods, and the truss editor \code{truss\_gui.py}
+draws them. The steps keep the numbers they have in the first report.
 
 \begin{itemize}
 \item \textbf{Goal:} for a truss with any number of nodes and rods, find every node displacement,
   the support reactions, and the force and stress in each rod.
-\item \textbf{Method:} the direct stiffness method, unchanged. Each rod is a two-node bar element;
+\item \textbf{Method:} the direct stiffness method~\cite{logan}, unchanged. Each rod is a two-node bar element;
   the rods are assembled into $K\mathbf q=\mathbf F$ and the free displacements are solved for.
 \item \textbf{What is new:} the truss is data (a list of nodes and a list of rods), each node may
   carry a support and a load, and the solver first checks that the truss can carry load at all.
 \item \textbf{Model assumptions:} pin joints (axial force only), linear elastic material,
-  small displacements, loads applied at the joints, the same $E$ and $S$ for all rods.
+  small displacements, loads applied at the joints, the same $E$ and $S$ for all rods. Rods are
+  assumed to stay straight; buckling is checked after solving.
 \end{itemize}
 
 \begin{table}[H]
 \centering\small
+\caption{What changes when the shape of the truss is left open.}
 \begin{tabularx}{\linewidth}{@{}lYY@{}}
 \toprule
  & Three-rod report & This report \\
@@ -103,42 +109,43 @@ Nodes and rods & 4 nodes, 3 rods & $n$ nodes, $m$ rods \\
 Size of $K$ & $8\times8$ & $2n\times2n$ \\
 Free DOFs & $u_A$, $v_A$, written in the code & found from the support of each node \\
 Supports & pinned at $B$, $C$, $D$ & free, pinned or roller, at any node \\
-Loads & one, at $A$ & one on any node, any number of nodes \\
+Loads & one, at $A$ & one per node, on any number of nodes \\
 Rod ends & one end always fixed & both ends may move \\
-Solvable? & always ($0<\theta<90^\circ$) & checked before solving (Section~\ref{sec:checks}) \\
+Solvable? & always ($0<\theta<90^\circ$) & checked before solving (before Step 6) \\
 \bottomrule
 \end{tabularx}
-\caption{What changes when the shape of the truss is left open.}
 \end{table}
 
 \begin{table}[H]
 \centering\small
+\caption{Roadmap: each step, its formula and the code that runs it. Step numbers match the
+first report; the check before Step 6 is new.}
 \begin{tabularx}{\linewidth}{@{}clYl@{}}
 \toprule
 Step & Purpose & Key formula & Function in \code{truss\_solver.py} \\
 \midrule
-1 & Describe the truss & node list, rod list & \code{Truss}, \code{Node} \\
+0--1 & Describe the truss & node list, rod list & \code{Truss}, \code{Node} \\
 2 & Geometry & $L_e$, $\varphi=\operatorname{atan2}(\Delta Y,\Delta X)$ & \code{solve\_truss} \\
 3 & Rod stiffness & $[K_e]=\frac{ES}{L_e}B^{\mathsf T}B$ & \code{rod\_stiffness\_matrix} \\
 4 & Assembly & $K\mathrel{+}=K_e$ at the rod's DOFs & \code{solve\_truss} \\
 5 & Supports and loads & free DOF list, $\mathbf F$ & \code{SUPPORTS}, \code{load\_vector} \\
-6 & Can it be solved? & smallest eigenvalue of $K_{ff}$ & \code{solve\_truss} \\
-7 & Solve & $K_{ff}\,\mathbf q_f=\mathbf F_f$ & \code{solve\_truss} \\
-8 & Reactions, rod forces & $\mathbf R=K\mathbf q-\mathbf F$, $N=\frac{ES}{L_e}\delta$ & \code{rod\_forces} \\
-9 & Load-direction sweep & $N=N^0+P(a\cos\alpha+b\sin\alpha)$ & \code{forces\_against\_load\_angle} \\
+-- & Can it be solved? & smallest eigenvalue of $K_{ff}$ & \code{solve\_truss} \\
+6 & Solve & $K_{ff}\,\mathbf q_f=\mathbf F_f$ & \code{solve\_truss} \\
+7--9 & Reactions, rod forces, plot & $\mathbf R=K\mathbf q-\mathbf F$, $N=\frac{ES}{L_e}\delta$ & \code{rod\_forces} \\
+10 & Load-direction sweep & $N=N^0+P(a\cos\alpha+b\sin\alpha)$ & \code{forces\_against\_load\_angle} \\
 \bottomrule
 \end{tabularx}
-\caption{Roadmap: each step, its formula and the code that runs it.}
 \end{table}
 
 % ==================================================================
-\section{Step 1: describing a truss}
+\section{Steps 0--1: describing a truss}
 
 \keyidea{A truss is two lists. The node list gives each node a position, a support and a load.
 The rod list gives each rod its two end nodes. Every later quantity is computed from them.}
 
 \begin{table}[H]
 \centering\small
+\caption{The data that defines a truss.}
 \begin{tabularx}{\linewidth}{@{}llY@{}}
 \toprule
 List & One entry holds & Notes \\
@@ -148,7 +155,6 @@ Rods ($m$ of them) & start node $a$, end node $b$ & $a\neq b$, and no pair twice
 Material & $E$, $S$ & shared by all rods \\
 \bottomrule
 \end{tabularx}
-\caption{The data that defines a truss.}
 \end{table}
 
 \textbf{Conventions} (the same as in the three-rod report)
@@ -160,6 +166,7 @@ Material & $E$, $S$ & shared by all rods \\
 
 \begin{table}[H]
 \centering\small
+\caption{The four kinds of support. A roller fixes one direction and leaves the other free.}\label{tab:supports}
 \begin{tabular}{@{}llccl@{}}
 \toprule
 Support & Name in the code & $u$ fixed & $v$ fixed & Reaction \\
@@ -170,7 +177,6 @@ Roller, slides along $Y$ & \code{slide\_y} & yes & no & $R_x$ only \\
 Roller, slides along $X$ & \code{slide\_x} & no & yes & $R_y$ only \\
 \bottomrule
 \end{tabular}
-\caption{The four kinds of support. A roller fixes one direction and leaves the other free.}\label{tab:supports}
 \end{table}
 
 \needspace{10\baselineskip}
@@ -189,6 +195,7 @@ roller (triangle on a line), and $A$ is free.}
 
 \begin{table}[H]
 \centering\small
+\caption{The two lists for the example: nodes (left) and rods (right).}
 \begin{tabular}{@{}cccccl@{\qquad\qquad}ccc@{}}
 \toprule
 Node & No. & $X$ (m) & $Y$ (m) & Support & Load & Rod & $a$ & $b$ \\
@@ -200,7 +207,6 @@ $D$ & 3 & 0.0 & 1.0 & pinned & & 4 & $A$ & $E$ \\
 $E$ & 4 & 1.5 & 0.5 & roller along $Y$ & & 5 & $E$ & $D$ \\
 \bottomrule
 \end{tabular}
-\caption{The two lists for the example: nodes (left) and rods (right).}
 \end{table}
 
 The truss editor saves exactly these two lists, as a text file that can also be edited by hand:
@@ -221,6 +227,7 @@ The formulas are those of the first report, applied to every rod in the list.
 
 \begin{table}[H]
 \centering\small
+\caption{Geometry of a rod from its end nodes $a$ and $b$.}
 \begin{tabularx}{\linewidth}{@{}lYl@{}}
 \toprule
 Quantity & Formula & Meaning \\
@@ -234,6 +241,7 @@ Direction cosines & $c=\cos\varphi,\quad s=\sin\varphi$ & unit vector $\mathbf e
 
 \begin{table}[H]
 \centering\small
+\caption{Rod geometry of the example. Rods 1 to 3 are unchanged from the first report.}\label{tab:geom}
 \begin{tabular}{@{}lccccc@{}}
 \toprule
 Rod & $L_e$ (m) & $\varphi$ & $c$ & $s$ & $ES/L_e$ (MN/m) \\
@@ -245,7 +253,6 @@ Rod & $L_e$ (m) & $\varphi$ & $c$ & $s$ & $ES/L_e$ (MN/m) \\
 5 ($ED$) & 1.581 & $161.6^\circ$ & $-0.949$ & $0.316$ & 13.28 \\
 \bottomrule
 \end{tabular}
-\caption{Rod geometry of the example. Rods 1 to 3 are unchanged from the first report.}\label{tab:geom}
 \end{table}
 
 A rod of zero length has no direction, so two joined nodes may not sit at the same point. The
@@ -267,6 +274,7 @@ its elongation $\delta$, the relative end displacement $\Delta$ projected on the
 
 \begin{table}[H]
 \centering\small
+\caption{The three relations that define a bar element.}
 \begin{tabularx}{\linewidth}{@{}lYl@{}}
 \toprule
 Relation & Formula & Models \\
@@ -279,21 +287,21 @@ Equilibrium & $\mathbf f_a=-N\mathbf e,\quad \mathbf f_b=+N\mathbf e$ \ (i.e.\ $
 \end{table}
 
 Chaining the three gives the element stiffness matrix, with DOFs ordered $(u_a,v_a,u_b,v_b)$:
-\[
+\begin{equation}
 [K_e]=\frac{ES}{L_e}\,B^{\mathsf T}B=
 \begin{bmatrix}\phantom{-}k_e&-k_e\\-k_e&\phantom{-}k_e\end{bmatrix},
 \qquad
 k_e=\frac{ES}{L_e}\begin{bmatrix}c^2&cs\\cs&s^2\end{bmatrix}
-\]
+\end{equation}
 The $2\times2$ block $k_e$ is all there is to a rod: it appears four times, with a plus sign where
 a node meets itself and a minus sign where the two ends meet. For the two new rods, in MN/m:
-\[
+\begin{equation}
 k_4=29.70\begin{bmatrix}0.5&0.5\\0.5&0.5\end{bmatrix}
 =\begin{bmatrix}14.85&14.85\\14.85&14.85\end{bmatrix},
 \qquad
 k_5=13.28\begin{bmatrix}0.9&-0.3\\-0.3&0.1\end{bmatrix}
 =\begin{bmatrix}11.95&-3.98\\-3.98&1.33\end{bmatrix}
-\]
+\end{equation}
 
 % ==================================================================
 \section{Step 4: assembly for any number of nodes}
@@ -309,11 +317,11 @@ is the same whatever $n$ and $m$ are.}
 \end{itemize}
 
 Seen as $2\times2$ blocks, one per pair of nodes, the result has a simple pattern:
-\[
+\begin{equation}
 K_{ii}=\sum_{\text{rods at node }i}k_e,
 \qquad
 K_{ij}=\begin{cases}-k_e&\text{if a rod }e\text{ joins nodes }i\text{ and }j\\[2pt]0&\text{otherwise}\end{cases}
-\]
+\end{equation}
 \begin{itemize}
 \item The diagonal block of a node is the sum over the rods that meet there.
 \item An off-diagonal block is zero unless a rod joins the two nodes, so $K$ shows the wiring of
@@ -338,10 +346,12 @@ Which DOFs are free is no longer written in the code. It is read from the suppor
 
 \textbf{Building the list of free DOFs.} Go through the nodes in order. For node $i$, look up its
 support in Table~\ref{tab:supports}; DOF $2i$ is free unless $u$ is fixed, and DOF $2i+1$ is free
-unless $v$ is fixed. A node that no rod touches is left out (Section~\ref{sec:checks}).
+unless $v$ is fixed. A node that no rod touches is left out (see the check before Step 6).
 
 \begin{table}[H]
 \centering\small
+\caption{Free and supported DOFs of the example: $f=\{0,1,9\}$. The roller makes one DOF of $E$
+free and the other supported, so the free DOFs are no longer one whole node.}
 \begin{tabular}{@{}clll@{}}
 \toprule
 Node & Support & Free DOFs & Supported DOFs \\
@@ -351,18 +361,16 @@ $B$, $C$, $D$ & pinned & & $u_B,\dots,v_D$ (2 to 7) \\
 $E$ & roller along $Y$ & $v_E$ (9) & $u_E$ (8) \\
 \bottomrule
 \end{tabular}
-\caption{Free and supported DOFs of the example: $f=\{0,1,9\}$. The roller makes one DOF of $E$
-free and the other supported, so the free DOFs are no longer one whole node.}
 \end{table}
 
 \textbf{Load vector.} Each node adds its own load to its own two DOFs:
-\[
+\begin{equation}
 F_{2i}=P_i\cos\alpha_i,\qquad F_{2i+1}=P_i\sin\alpha_i
-\]
+\end{equation}
 For the example only $A$ is loaded: $F_0=8.66\unit{kN}$, $F_1=5.00\unit{kN}$, and the rest of $\mathbf F$ is zero.
 
 \textbf{Reduction.} Split $K\mathbf q=\mathbf F+\mathbf R$ into free ($f$) and supported ($s$) DOFs:
-\[
+\begin{equation}
 \begin{bmatrix}K_{ff}&K_{fs}\\K_{sf}&K_{ss}\end{bmatrix}
 \begin{Bmatrix}\mathbf q_f\\ \mathbf q_s\end{Bmatrix}
 =\begin{Bmatrix}\mathbf F_f\\ \mathbf F_s\end{Bmatrix}+
@@ -370,11 +378,11 @@ For the example only $A$ is loaded: $F_0=8.66\unit{kN}$, $F_1=5.00\unit{kN}$, an
 \qquad \mathbf q_s=\mathbf 0
 \quad\Longrightarrow\quad
 \boxed{K_{ff}\,\mathbf q_f=\mathbf F_f}
-\]
+\end{equation}
 The free DOFs need not be next to each other in $K$. The code picks their rows and columns with
 \code{K[np.ix\_(free\_dofs, free\_dofs)]}, which works for any list. For the example it takes rows
 and columns 0, 1 and 9:
-\[
+\begin{equation}
 K_{ff}=
 \begin{array}{@{}r@{\;}l@{}}
  & \begin{array}{w{c}{3em}w{c}{3em}w{c}{3em}} u_A & v_A & v_E \end{array}\\
@@ -386,10 +394,10 @@ K_{ff}=
 \end{array}\unit{MN/m},
 \qquad
 \mathbf F_f=\begin{Bmatrix}8.66\\5.00\\0\end{Bmatrix}\unit{kN}
-\]
+\end{equation}
 
 % ==================================================================
-\section{Step 6: can the truss be solved?}\label{sec:checks}
+\section{Before Step 6: can the truss be solved?}
 
 \keyidea{The three-rod truss always has a solution. A truss drawn freely may not: it may have no
 supports, or a part that can move without stretching any rod. Then $K_{ff}$ is singular, and the
@@ -397,6 +405,7 @@ solver must say so instead of returning huge numbers.}
 
 \begin{table}[H]
 \centering\small
+\caption{Checks made before solving.}
 \begin{tabularx}{\linewidth}{@{}lYY@{}}
 \toprule
 Case & How it is found & What the solver does \\
@@ -408,7 +417,6 @@ Mechanism & smallest eigenvalue of $K_{ff}$ is zero & stops and names the loose 
 Node with no rod & node in no rod's pair & leaves it out, solves the rest, and notes it \\
 \bottomrule
 \end{tabularx}
-\caption{Checks made before solving.}
 \end{table}
 
 \textbf{The mechanism test.} $K_{ff}$ is symmetric, so it has real eigenvalues
@@ -424,11 +432,11 @@ $\lambda_1\le\dots\le\lambda_k$, each the stiffness of the truss in one pattern 
 All are positive, and $\lambda_1/\lambda_3=0.09$, far above $10^{-9}$.
 
 \textbf{Example: a mechanism.} Remove rods 1, 3 and 4, so that $A$ hangs on rod 2 alone. Then
-\[
+\begin{equation}
 K_{ff}=\begin{bmatrix}21.00&0\\0&0\end{bmatrix}\unit{MN/m}
 \qquad\text{(DOFs }u_A,\ v_A\text{)},\qquad
 \lambda_1=0,\quad\text{eigenvector }(0,\,1)
-\]
+\end{equation}
 $A$ can swing along $Y$ at no cost, and the solver reports
 ``Mechanism: node $A$ can move without stretching any rod.''
 
@@ -442,21 +450,21 @@ $m+r\ge2n$, where $r$ is the number of fixed DOFs.
 \end{itemize}
 
 % ==================================================================
-\section{Step 7: solution}
+\section{Step 6: solution}
 
 Solving the three equations of the example (MN/m, mm, kN; $1\unit{MN/m}\times1\unit{mm}=1\unit{kN}$):
-\[
+\begin{equation}
 \begin{bmatrix}50.70&14.85&-14.85\\14.85&29.70&-14.85\\-14.85&-14.85&16.18\end{bmatrix}
 \begin{Bmatrix}u_A\\v_A\\v_E\end{Bmatrix}
 =\begin{Bmatrix}8.66\\5.00\\0\end{Bmatrix}
 \quad\Longrightarrow\quad
 \begin{Bmatrix}u_A\\v_A\\v_E\end{Bmatrix}
 =\begin{Bmatrix}0.2240\\0.2942\\0.4756\end{Bmatrix}\unit{mm}
-\]
+\end{equation}
 The free values are then put back in their places in the full vector, with zeros at the supports:
-\[
+\begin{equation}
 \mathbf q^{\mathsf T}=\begin{bmatrix}0.2240&0.2942&0&0&0&0&0&0&0&0.4756\end{bmatrix}\unit{mm}
-\]
+\end{equation}
 \begin{itemize}
 \item $A$ moves less than in the three-rod truss ($0.2416$ and $0.3367\unit{mm}$): the two new
   rods stiffen it.
@@ -464,13 +472,14 @@ The free values are then put back in their places in the full vector, with zeros
 \end{itemize}
 
 % ==================================================================
-\section{Step 8: reactions, rod forces and stresses}
+\section{Steps 7--9: reactions, rod forces and deformed shape}
 
 \keyidea{Once $\mathbf q$ is known, everything else follows by running the Step 3 relations
 forwards. The formulas must now allow both ends of a rod to move, and a load on a support.}
 
 \begin{table}[H]
 \centering\small
+\caption{Results recovered from the displacements, for rods with any end conditions.}
 \begin{tabularx}{\linewidth}{@{}lYY@{}}
 \toprule
 Quantity & Formula & What is general about it \\
@@ -484,17 +493,19 @@ Stress & $\sigma=N/S$ & uniform along the rod \\
 \end{table}
 
 \textbf{A rod with two moving ends.} Rod 4 runs from $A$ to $E$, and both move:
-\[
+\begin{equation}
 \delta_4=c\,(u_E-u_A)+s\,(v_E-v_A)=0.707\,(0-0.2240)+0.707\,(0.4756-0.2942)=-0.0301\unit{mm}
-\]
-\[
+\end{equation}
+\begin{equation}
 N_4=29.70\times(-0.0301)=-0.893\unit{kN}
-\]
+\end{equation}
 In the three-rod report the far end was always a support, so $\delta=-(c\,u_A+s\,v_A)$. That
 shortcut gives the wrong answer here.
 
 \begin{table}[H]
 \centering\small
+\caption{Rod results (left) and support reactions (right) of the example. The roller at $E$ has
+no reaction along $Y$, the direction it is free to slide in.}
 \begin{tabular}{@{}lcccl@{\qquad}lcc@{}}
 \toprule
 Rod & $\delta$ (mm) & $N$ (kN) & $\sigma$ (MPa) & State & Support & $R_x$ (kN) & $R_y$ (kN) \\
@@ -506,8 +517,6 @@ Rod & $\delta$ (mm) & $N$ (kN) & $\sigma$ (MPa) & State & Support & $R_x$ (kN) &
 5 ($ED$) & $-0.150$ & $-2.00$ & $-20.0$ & compression & & & \\
 \bottomrule
 \end{tabular}
-\caption{Rod results (left) and support reactions (right) of the example. The roller at $E$ has
-no reaction along $Y$, the direction it is free to slide in.}
 \end{table}
 
 \begin{figure}[H]
@@ -521,17 +530,29 @@ pink rods are in compression. $E$ has slid to the right along its roller.}
 \textbf{Check.} The loads and reactions balance: along $X$, $8.66-3.85-4.70+2.42-2.53=0$; along
 $Y$, $5.00-3.85-1.15=0$. The moment about the origin also sums to zero.
 
+\textbf{Strength and buckling.} The largest stress, $54.4\unit{MPa}$ in rod 1, is well below the
+yield stress of S235 steel, $f_y=235\unit{MPa}$. The compressed rods must also not buckle. A
+pin-ended rod buckles at the Euler load $N_{cr}=\pi^2EI/L_e^2$~\cite{timoshenko}, which depends on
+the shape of the section through $I$, not only on its area $S$:
+\begin{itemize}
+\item As solid round bars ($d=11.3\unit{mm}$, $I=796\unit{mm^4}$), rod 5 buckles: it carries
+  $2.00\unit{kN}$ against $N_{cr}=0.66\unit{kN}$.
+\item As $30\times1.1\unit{mm}$ tubes, of the same area ($I=10\,440\unit{mm^4}$), rod 5 has
+  $N_{cr}=8.66\unit{kN}$, and every rod is safe. The forces and displacements above are unchanged,
+  because they depend only on $S$.
+\end{itemize}
+
 % ==================================================================
-\section{Step 9: rod forces against load direction}
+\section{Step 10: rod forces against load direction}
 
 \keyidea{The model is linear, so load cases add. Turning one load needs three solves, whatever
 the size of the truss: one for all the other loads, and one each for a unit load along $X$ and
 along $Y$ on the chosen node.}
 
 For a load $P$ at angle $\alpha$ on the chosen node, the force in rod $i$ is
-\[
+\begin{equation}
 N_i(\alpha)=N_i^{0}+P\,(a_i\cos\alpha+b_i\sin\alpha)
-\]
+\end{equation}
 \begin{itemize}
 \item $N_i^{0}$: force from the loads on the other nodes, which do not turn.
 \item $a_i$, $b_i$: force in rod $i$ per unit load along $X$ and along $Y$ on the chosen node.
@@ -543,6 +564,9 @@ are three right-hand sides of the same $K_{ff}$.
 
 \begin{table}[H]
 \centering\small
+\caption{Sweep of the load on $A$ in the example ($P=10\unit{kN}$, $N_i^{0}=0$ because $A$ carries
+the only load). Rods 4 and 5 peak at the same angle: node $E$ joins only those two, so their
+forces stay in a fixed ratio.}
 \begin{tabular}{@{}lccccc@{}}
 \toprule
 Rod & $a_i$ & $b_i$ & $N$ at $\alpha=30^\circ$ (kN) & Peak $|N|$ (kN) & Peak tension at \\
@@ -554,9 +578,6 @@ Rod & $a_i$ & $b_i$ & $N$ at $\alpha=30^\circ$ (kN) & Peak $|N|$ (kN) & Peak ten
 5 ($ED$) & $-0.096$ & $-0.233$ & $-2.00$ & $2.52$ & $247.5^\circ$ \\
 \bottomrule
 \end{tabular}
-\caption{Sweep of the load on $A$ in the example ($P=10\unit{kN}$, $N_i^{0}=0$ because $A$ carries
-the only load). Rods 4 and 5 peak at the same angle: node $E$ joins only those two, so their
-forces stay in a fixed ratio.}
 \end{table}
 
 % ==================================================================
@@ -576,6 +597,7 @@ displacements drawn $\times50$. The top chord is in compression and the bottom c
 
 \begin{table}[H]
 \centering\small
+\caption{Rod forces in the bridge. They are symmetric about mid-span, like the truss and its loads.}
 \begin{tabular}{@{}llcc@{}}
 \toprule
 Rods & Role & $N$ (kN) & $\sigma$ (MPa) \\
@@ -590,7 +612,6 @@ $BG$, $HD$ & diagonals & $-5.59$ & $-55.9$ \\
 $GC$, $CH$ & diagonals & $+5.59$ & $+55.9$ \\
 \bottomrule
 \end{tabular}
-\caption{Rod forces in the bridge. They are symmetric about mid-span, like the truss and its loads.}
 \end{table}
 
 \begin{itemize}
@@ -601,18 +622,25 @@ $GC$, $CH$ & diagonals & $+5.59$ & $+55.9$ \\
   chord must carry $-20/1=-20\unit{kN}$. The stiffness method gives $N_{GH}=-20.00\unit{kN}$.
 \item Here $m+r=15+3=18=2n$: the bridge has exactly the rods and supports it needs, so its forces
   do not depend on $E$ or $S$. Only the displacements do.
-\item $\sigma=-200\unit{MPa}$ in $GH$ is close to the yield stress of mild steel, and $GH$ is in
-  compression. Buckling is not checked by this model.
+\item The bridge is near its limits under this load:
+  \begin{itemize}
+  \item $\sigma=-200\unit{MPa}$ in $GH$ is $85\%$ of the yield stress $f_y=235\unit{MPa}$.
+  \item As $30\times1.1\unit{mm}$ tubes, $GH$ carries $20.0\unit{kN}$ against $N_{cr}=21.6\unit{kN}$, and
+    the end diagonals $AF$ and $IE$ carry $16.8\unit{kN}$ against $17.3\unit{kN}$. As solid bars, every
+    compressed rod would buckle.
+  \item A real bridge for $3\times10\unit{kN}$ needs rods larger than $1\unit{cm^2}$.
+  \end{itemize}
 \end{itemize}
 
 % ==================================================================
 \section{The truss editor}
 
-\code{truss\_gui.py} is a drawing board for the two lists of Step 1. Every change edits the node
-list or the rod list, and \code{solve\_truss} then runs Steps 2 to 8 again.
+\code{truss\_gui.py} is a drawing board for the two lists of Steps 0--1. Every change edits the node
+list or the rod list, and \code{solve\_truss} then runs Steps 2 to 9 again.
 
 \begin{table}[H]
 \centering\small
+\caption{What each edit does to the model.}
 \begin{tabularx}{\linewidth}{@{}lYY@{}}
 \toprule
 Action in the editor & Change to the data & Effect on the system \\
@@ -626,19 +654,42 @@ Change a load & the node's $P$, $\alpha$ & two entries of $\mathbf F$; $K$ uncha
 Change $E$ or $S$ & the shared material values & $K$ scales; displacements scale by $1/(ES)$ \\
 \bottomrule
 \end{tabularx}
-\caption{What each edit does to the model.}
 \end{table}
 
 \begin{itemize}
 \item Colour shows the state of a rod everywhere: blue for tension, pink for compression, grey for
   a rod that carries no force.
-\item If a check of Section~\ref{sec:checks} fails, the status line shows its message and the
+\item If a check made before Step 6 fails, the status line shows its message and the
   truss is drawn without results until it is fixed.
-\item The right-hand plot is the sweep of Step 9 for the selected loaded node.
+\item The right-hand plot is the sweep of Step 10 for the selected loaded node.
 \item The editor opens on the three-rod truss of the first report, with its sliders for $L$ and
   $\theta$. They stay until the shape is edited by hand.
 \item \code{report/general\_figures.py} recomputes every number and figure of this report with the
   same solver, and runs the two checks above.
 \end{itemize}
+
+% ==================================================================
+\section{Conclusion}
+
+\begin{itemize}
+\item Described as a list of nodes and a list of rods, any plane pin-jointed truss is solved by the
+  steps of the first report. Only the size of $K$ and the list of free DOFs change with the truss.
+\item The free DOFs are read from the supports, so pinned and roller supports at any node are
+  handled the same way, and the reduced matrix $K_{ff}$ takes any set of rows and columns.
+\item A truss that cannot carry load has a singular $K_{ff}$. The smallest eigenvalue finds it before
+  solving, and its eigenvector names the loose node.
+\item The rod force must use both end displacements, $\delta=c\,(u_b-u_a)+s\,(v_b-v_a)$. The
+  shortcut of the first report, with one end fixed, fails for rods like $AE$.
+\item In the five-node example the two added rods reduce the displacement of $A$ by $7$ to $13\%$;
+  in the Warren bridge the stiffness method agrees with the method of sections to four decimals.
+\item Buckling limits both examples: compressed rods of $1\unit{cm^2}$ need a tubular section.
+\end{itemize}
+
+\begin{thebibliography}{9}
+\bibitem{logan} D.~L. Logan, \emph{A First Course in the Finite Element Method}, 6th ed.,
+  Cengage Learning, 2017. Chapter~3: the bar element and plane trusses.
+\bibitem{timoshenko} S.~P. Timoshenko and J.~M. Gere, \emph{Theory of Elastic Stability},
+  2nd ed., McGraw-Hill, 1961. Euler buckling of pin-ended columns.
+\end{thebibliography}
 
 \end{document}

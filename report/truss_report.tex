@@ -12,7 +12,7 @@
 \usepackage{xcolor}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,patterns,backgrounds,calc,decorations.pathreplacing}
-\usepackage[colorlinks=true,linkcolor=accent,urlcolor=accent]{hyperref}
+\usepackage[colorlinks=true,linkcolor=accent,urlcolor=accent,citecolor=accent]{hyperref}
 
 % ------------------------------------------------------------------ palette
 \definecolor{ground}{HTML}{F7F8FB}
@@ -61,10 +61,12 @@
 \setlist{nosep,leftmargin=1.3em}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{5pt}
+\setcounter{secnumdepth}{0}
+\captionsetup[table]{position=top}
 
-\title{\textbf{Finite Element Analysis:}\\[2pt]\textbf{Truss Stiffness Method Analysis}}
+\title{\textbf{Finite Element Analysis:}\\[2pt]\textbf{Stiffness Method for a Three-Rod Truss}}
 \author{ZIKRY Fred \and CHEN Fangxin}
-\date{December 2026}
+\date{Tutorial 5 mini project\\[2pt]December 2026}
 
 \begin{document}
 \maketitle
@@ -72,20 +74,29 @@
 % ==================================================================
 \section{Overview}
 
+Node $A$ hangs below a ceiling on three pin-jointed steel rods, which go up to the supports $B$, $C$
+and $D$. A force $P$ acts on $A$ in the plane of the truss, at an angle $\alpha$ that may point any
+way (Figure~\ref{fig:truss}). The Tutorial~5 handout asks for the response of this truss by the
+direct stiffness method, and for the rod forces as the load turns. The calculation is coded step by
+step in the notebook \code{truss\_fea\_simple.ipynb}, and \code{truss\_gui.py} solves it
+interactively.
+
 \begin{itemize}
 \item \textbf{Goal:} find the displacement of node $A$, the support reactions, and the force
   and stress in each rod.
-\item \textbf{Method:} the direct stiffness method. Each rod is a two-node bar element; the
+\item \textbf{Method:} the direct stiffness method~\cite{logan}. Each rod is a two-node bar element; the
   rods are assembled into one system $K\mathbf q=\mathbf F$ and solved for the free displacements.
 \item \textbf{Model assumptions:} pin joints (axial force only), linear elastic material,
-  small displacements, loads applied at the joints.
+  small displacements, loads applied at the joints. Rods are assumed to stay straight; whether
+  they would buckle is checked after solving (Steps 7--8).
 \end{itemize}
 
 \begin{table}[H]
 \centering\small
+\caption{Roadmap: each step of \code{truss\_fea\_simple.ipynb}, its formula and the function that runs it.}
 \begin{tabularx}{\linewidth}{@{}clYl@{}}
 \toprule
-Step & Purpose & Key formula & Notebook function \\
+Step & Purpose & Key formula & Function in the notebook \\
 \midrule
 0--2 & Geometry & $L_e$, $\varphi=\operatorname{atan2}(\Delta Y,\Delta X)$ & \code{rod\_length\_and\_angle} \\
 3 & Rod stiffness & $[K_e]=\frac{ES}{L_e}B^{\mathsf T}B$ & \code{rod\_stiffness\_matrix} \\
@@ -97,7 +108,6 @@ Step & Purpose & Key formula & Notebook function \\
 10 & Load-direction sweep & $N=P(a\cos\alpha+b\sin\alpha)$ & \code{rod\_forces\_for\_load\_angle} \\
 \bottomrule
 \end{tabularx}
-\caption{Roadmap: each step of the notebook, its formula and the function that runs it.}
 \end{table}
 
 % ==================================================================
@@ -105,6 +115,7 @@ Step & Purpose & Key formula & Notebook function \\
 
 \begin{table}[H]
 \centering\small
+\caption{Input data. The handout gives no numbers, so these are example values.}\label{tab:data}
 \begin{tabular}{@{}llll@{}}
 \toprule
 Symbol & Meaning & Value & Unit \\
@@ -114,9 +125,9 @@ $\theta$ & angle of rods 1 and 3 from the vertical & 45 & deg \\
 $E$ & Young's modulus (steel, all rods) & 210 & GPa \\
 $S$ & cross-section (all rods) & 1.00 & cm$^2$ \\
 $P$, $\alpha$ & load size and direction (from $X$ towards $Y$) & 10.0, 30 & kN, deg \\
+$f_y$ & yield stress (S235 steel) & 235 & MPa \\
 \bottomrule
 \end{tabular}
-\caption{Input data. The handout gives no numbers, so these are example values.}
 \end{table}
 
 \needspace{7\baselineskip}
@@ -142,8 +153,18 @@ angle $\alpha$. Each rod keeps its colour and line style in every figure.}
 \keyidea{The structure is stored as two tables (node coordinates and rod end nodes). Every later
 quantity is computed from them.}
 
+\begin{itemize}
+\item \textbf{Step 0, input data:} $L$, $\theta$, $E$, $S$, $P$ and $\alpha$ of Table~\ref{tab:data}.
+\item \textbf{Step 1, nodes and rods:} the coordinates of $A$, $B$, $C$, $D$, with
+  $A=(L,0)$, $B=(0,-L\tan\theta)$, $C=(0,0)$, $D=(0,L\tan\theta)$, and the rod list
+  $(A,B)$, $(A,C)$, $(A,D)$.
+\item \textbf{Step 2, length and angle:} the formulas of Table~\ref{tab:geomformulas}, applied to
+  each rod.
+\end{itemize}
+
 \begin{table}[H]
 \centering\small
+\caption{Geometry of a rod from its end nodes $a$ and $b$.}\label{tab:geomformulas}
 \begin{tabularx}{\linewidth}{@{}lYl@{}}
 \toprule
 Quantity & Formula & Meaning \\
@@ -165,6 +186,7 @@ its elongation $\delta$, the relative end displacement $\Delta$ projected on the
 
 \begin{table}[H]
 \centering\small
+\caption{Rod geometry for the example data ($ES=2.10\times10^7\unit{N}$).}\label{tab:geom}
 \begin{tabular}{@{}lccccc@{}}
 \toprule
 Rod & $L_e$ (m) & $\varphi$ & $c$ & $s$ & $ES/L_e$ (MN/m) \\
@@ -174,7 +196,6 @@ Rod & $L_e$ (m) & $\varphi$ & $c$ & $s$ & $ES/L_e$ (MN/m) \\
 3 ($AD$) & 1.414 & $135^\circ$ & $-0.707$ & $0.707$ & 14.8 \\
 \bottomrule
 \end{tabular}
-\caption{Rod geometry for the example data ($ES=2.10\times10^7\unit{N}$).}\label{tab:geom}
 \end{table}
 
 % ==================================================================
@@ -185,6 +206,7 @@ its $4\times4$ stiffness matrix.}
 
 \begin{table}[H]
 \centering\small
+\caption{The three relations that define a bar element.}
 \begin{tabularx}{\linewidth}{@{}lYl@{}}
 \toprule
 Relation & Formula & Models \\
@@ -197,7 +219,7 @@ Equilibrium & $\mathbf f_a=-N\mathbf e,\quad \mathbf f_b=+N\mathbf e$ \ (i.e.\ $
 \end{table}
 
 Chaining the three gives the element stiffness matrix, with DOFs ordered $(u_a,v_a,u_b,v_b)$:
-\[
+\begin{equation}
 [K_e]=\frac{ES}{L_e}\,B^{\mathsf T}B=\frac{ES}{L_e}
 \begin{bmatrix}
  c^2 & cs & -c^2 & -cs\\
@@ -205,7 +227,7 @@ Chaining the three gives the element stiffness matrix, with DOFs ordered $(u_a,v
  -c^2 & -cs & c^2 & cs\\
  -cs & -s^2 & cs & s^2
 \end{bmatrix}
-\]
+\end{equation}
 \begin{itemize}
 \item Symmetric, and singular (rank 1): a lone rod can slide sideways freely.
 \item Exact for a pin-jointed rod loaded only at its ends, so no mesh refinement is needed.
@@ -213,11 +235,11 @@ Chaining the three gives the element stiffness matrix, with DOFs ordered $(u_a,v
 
 \textbf{Same matrix by rotation.} In the rod's own axis the bar has one DOF per end. The
 local stiffness $[k]$ is rotated into global axes by the transformation matrix $[T]$:
-\[
+\begin{equation}
 [k]=\frac{ES}{L_e}\begin{bmatrix}1&-1\\-1&1\end{bmatrix},\qquad
 [T]=\begin{bmatrix}c&s&0&0\\0&0&c&s\end{bmatrix},\qquad
 [K_e]=[T]^{\mathsf T}[k]\,[T]
-\]
+\end{equation}
 
 \textbf{Compatibility matrix of each rod} ($B=[-c\ \ {-s}\ \ c\ \ s]$, from Table~\ref{tab:geom}):
 \begin{gather*}
@@ -229,7 +251,7 @@ B_3=\begin{bmatrix}0.707&-0.707&-0.707&0.707\end{bmatrix}
 \needspace{17\baselineskip}
 \textbf{Element stiffness matrices} in MN/m. Rows and columns are labelled with the global DOFs
 they belong to, which is exactly where assembly will place them.
-\[
+\begin{equation}
 [K_1]=
 \begin{array}{@{}r@{\;}l@{}}
  & \begin{array}{w{c}{2.35em}w{c}{2.35em}w{c}{2.35em}w{c}{2.35em}} u_A & v_A & u_B & v_B \end{array}\\
@@ -240,8 +262,8 @@ they belong to, which is exactly where assembly will place them.
 -7.42 & -7.42 & 7.42 & 7.42
 \end{array}\right]
 \end{array}
-\]
-\[
+\end{equation}
+\begin{equation}
 [K_2]=
 \begin{array}{@{}r@{\;}l@{}}
  & \begin{array}{w{c}{2.35em}w{c}{2.35em}w{c}{2.35em}w{c}{2.35em}} u_A & v_A & u_C & v_C \end{array}\\
@@ -263,7 +285,7 @@ they belong to, which is exactly where assembly will place them.
 7.42 & -7.42 & -7.42 & 7.42
 \end{array}\right]
 \end{array}
-\]
+\end{equation}
 
 % ==================================================================
 \section{Step 4: assembly}
@@ -287,7 +309,7 @@ $[K_1]$, $[K_2]$, $[K_3]$ whose entries are added there; each $2\times2$ block c
 \needspace{14\baselineskip}
 Adding $[K_1]$, $[K_2]$ and $[K_3]$ gives the global stiffness matrix in MN/m. The lines
 split the free DOFs of $A$ from the supported DOFs, ready for Step 6.
-\[
+\begin{equation}
 K=
 \begin{array}{@{}r@{\;}l@{}}
  & \begin{array}{w{c}{2.7em}w{c}{2.7em}!{\hspace{0.4pt}}w{c}{2.7em}w{c}{2.7em}w{c}{2.7em}w{c}{2.7em}w{c}{2.7em}w{c}{2.7em}} u_A & v_A & u_B & v_B & u_C & v_C & u_D & v_D \end{array}\\
@@ -302,7 +324,7 @@ K=
 7.42 & -7.42 & 0 & 0 & 0 & 0 & -7.42 & 7.42
 \end{array}\right]
 \end{array}
-\]
+\end{equation}
 \begin{itemize}
 \item Block $AA$ (top left) is the sum of all three rods:
   $K_{AA}=\frac{ES}{L}\operatorname{diag}(1+2\cos^3\theta,\ 2\cos\theta\sin^2\theta)$.
@@ -319,6 +341,7 @@ Splitting $K$ along that line leaves a small system with no unknown reactions in
 
 \begin{table}[H]
 \centering\small
+\caption{Boundary conditions. Each DOF has a known displacement or a known force, never both.}\label{tab:bc}
 \begin{tabularx}{\linewidth}{@{}lllY@{}}
 \toprule
 Set & DOFs & Known & Unknown \\
@@ -327,24 +350,23 @@ free ($f$) & $u_A$, $v_A$ & force: $F_x=P\cos\alpha=8.66\unit{kN}$, $F_y=P\sin\a
 supported ($s$) & $u_B,\dots,v_D$ & displacement $=0$ (pinned at $B$, $C$, $D$) & force (reaction) \\
 \bottomrule
 \end{tabularx}
-\caption{Boundary conditions. Each DOF has a known displacement or a known force, never both.}\label{tab:bc}
 \end{table}
 
 Applied load vector (kN), in the DOF order $u_A,v_A,u_B,\dots,v_D$:
-\[
+\begin{equation}
 \mathbf F^{\mathsf T}=\begin{bmatrix}8.66&5.00&0&0&0&0&0&0\end{bmatrix}
-\]
+\end{equation}
 
 \subsection*{How the matrix is reduced}
 
 Split $K$ into the free DOFs ($f$: $u_A$, $v_A$) and the supported ones ($s$), and write
 $K\mathbf q=\mathbf F+\mathbf R$ in blocks:
-\[
+\begin{equation}
 \begin{bmatrix}K_{ff}&K_{fs}\\K_{sf}&K_{ss}\end{bmatrix}
 \begin{Bmatrix}\mathbf q_f\\ \mathbf q_s\end{Bmatrix}
 =\begin{Bmatrix}\mathbf F_f\\ \mathbf F_s\end{Bmatrix}+
 \begin{Bmatrix}\mathbf 0\\ \mathbf R_s\end{Bmatrix}
-\]
+\end{equation}
 \begin{enumerate}[label=\textbf{\arabic*.}]
 \item \textbf{Cross out the supported columns:} the supports do not move ($\mathbf q_s=\mathbf 0$),
   so $K_{fs}\mathbf q_s$ and $K_{ss}\mathbf q_s$ vanish.
@@ -364,26 +386,26 @@ The full $K$ cannot be solved directly: without supports the truss can move free
 singular. In code the reduction is one line, \code{K[np.ix\_(free\_dofs, free\_dofs)]}.
 
 Reduced system (MN/m, mm, kN; note $1\unit{MN/m}\times1\unit{mm}=1\unit{kN}$):
-\[
+\begin{equation}
 \underbrace{\begin{bmatrix}35.85&0\\0&14.85\end{bmatrix}}_{K_{ff}}
 \begin{Bmatrix}u_A\\v_A\end{Bmatrix}
 =\underbrace{\begin{Bmatrix}8.66\\5.00\end{Bmatrix}}_{\mathbf F_f}
 \quad\Longrightarrow\quad
 \mathbf q^{\mathsf T}=\begin{bmatrix}0.2416&0.3367&0&0&0&0&0&0\end{bmatrix}\unit{mm}
-\]
+\end{equation}
 
 \begin{table}[htb]
 \centering\small
+\caption{Displacement of $A$. $A$ moves further sideways although $F_y<F_x$, because the truss
+is 2.4 times less stiff along $Y$ (rod 2 gives no lateral stiffness).}
 \begin{tabular}{@{}lccl@{}}
 \toprule
 Displacement & Formula & Value & Meaning \\
 \midrule
-$u_A$ & $8660/35.85\times10^{6}$ & $+0.242\unit{mm}$ & $A$ moves down \\
-$v_A$ & $5000/14.85\times10^{6}$ & $+0.337\unit{mm}$ & $A$ moves right \\
+$u_A$ & $8.66\unit{kN}/35.85\unit{MN/m}$ & $+0.242\unit{mm}$ & $A$ moves down \\
+$v_A$ & $5.00\unit{kN}/14.85\unit{MN/m}$ & $+0.337\unit{mm}$ & $A$ moves right \\
 \bottomrule
 \end{tabular}
-\caption{Displacement of $A$. $A$ moves further sideways although $F_y<F_x$, because the truss
-is 2.4 times less stiff along $Y$ (rod 2 gives no lateral stiffness).}
 \end{table}
 
 % ==================================================================
@@ -393,6 +415,7 @@ is 2.4 times less stiff along $Y$ (rod 2 gives no lateral stiffness).}
 
 \begin{table}[H]
 \centering\small
+\caption{Results recovered from the displacements.}
 \begin{tabularx}{\linewidth}{@{}lYl@{}}
 \toprule
 Quantity & Formula & Note \\
@@ -407,7 +430,7 @@ Stress & $\sigma=N/S$ & uniform along the rod \\
 
 \textbf{Reactions in full.} Only $K_{sf}$ (the bottom-left block of $K$) is needed, because
 $\mathbf q_s=\mathbf 0$ and $\mathbf F_s=\mathbf 0$:
-\[
+\begin{equation}
 \mathbf R_s=K_{sf}\,\mathbf q_f=
 \begin{array}{@{}r@{\;}l@{}}
 \begin{array}{r} u_B\\ v_B\\ u_C\\ v_C\\ u_D\\ v_D\end{array} &
@@ -415,7 +438,7 @@ $\mathbf q_s=\mathbf 0$ and $\mathbf F_s=\mathbf 0$:
 \end{array}
 \begin{Bmatrix}0.2416\\0.3367\end{Bmatrix}
 =\begin{Bmatrix}-4.29\\-4.29\\-5.07\\0\\0.706\\-0.706\end{Bmatrix}\unit{kN}
-\]
+\end{equation}
 
 \textbf{Elongations in full}, $\delta_i=B_i\,\mathbf q_{e,i}$ with $\mathbf q_{e,i}=(u_A,v_A,0,0)$ (mm):
 \begin{align*}
@@ -426,6 +449,7 @@ $\mathbf q_s=\mathbf 0$ and $\mathbf F_s=\mathbf 0$:
 
 \begin{table}[H]
 \centering\small
+\caption{Rod results (left) and support reactions (right).}
 \begin{tabular}{@{}lcccl@{\qquad}lcc@{}}
 \toprule
 Rod & $\delta$ (mm) & $N$ (kN) & $\sigma$ (MPa) & State & Support & $R_x$ (kN) & $R_y$ (kN) \\
@@ -435,17 +459,50 @@ Rod & $\delta$ (mm) & $N$ (kN) & $\sigma$ (MPa) & State & Support & $R_x$ (kN) &
 3 & $-0.0673$ & $-0.999$ & $-9.99$ & compression & $D$ & $+0.706$ & $-0.706$ \\
 \bottomrule
 \end{tabular}
-\caption{Rod results (left) and support reactions (right).}
 \end{table}
 
 \begin{itemize}
 \item Rod 3 is in slight compression: the sideways load pushes $A$ towards the $D$ side.
 \item A negative $R_x$ points up: the ceiling holds $B$ and $C$ against rods pulling them down.
-\item All stresses are far below yield, so the linear model holds. Buckling of rod 3 is not checked.
+\end{itemize}
+
+\subsection*{Strength and buckling}
+
+The largest stress, $60.7\unit{MPa}$ in rod 1, is a quarter of the yield stress $f_y=235\unit{MPa}$,
+so the material stays linear. Yield is not the only limit: a rod in compression can buckle long
+before it yields. A pin-ended rod buckles at the Euler load~\cite{timoshenko}
+\begin{equation}
+N_{cr}=\frac{\pi^2EI}{L_e^2},
+\end{equation}
+which depends on the second moment of area $I$, so on the shape of the cross-section and not only on
+its area $S$. Table~\ref{tab:buckling} compares two sections of the same area $S=1.00\unit{cm^2}$.
+
+\begin{table}[H]
+\centering\small
+\caption{Euler load of the compressed rod for two sections with $S=1.00\unit{cm^2}$ ($E=210\unit{GPa}$,
+pin-ended, $L_e=1.414\unit{m}$). The peak is the largest compression when the load turns (Step 10).}\label{tab:buckling}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Section & $I$ (mm$^4$) & $N_{cr}$ (kN) & Rod 3 at $\alpha=30^\circ$ & Peak, rods 1 and 3 \\
+\midrule
+solid round bar, $d=11.3\unit{mm}$ & 796 & 0.825 & $0.999\unit{kN}$: buckles & $7.65\unit{kN}$: buckles \\
+tube $30\times1.1\unit{mm}$ & 10\,440 & 10.8 & $0.999\unit{kN}$: safe & $7.65\unit{kN}$: safe ($\times1.4$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item With solid round bars, rod 3 buckles under the example load, although its stress is only
+  $10\unit{MPa}$. The results above then no longer hold.
+\item A thin tube of the same area is 13 times stiffer in bending, and carries every compression
+  the turning load can cause. The stiffness method results are unchanged, because they depend on $S$ only.
 \end{itemize}
 
 % ==================================================================
 \section{Step 9: deformed shape}
+
+\keyidea{The deformed shape is the nodes moved by $\mathbf q$. The displacements are a fraction of a
+millimetre, so they are scaled up to be seen.}
 
 \begin{itemize}
 \item Each node is drawn at $\mathbf x_n+\lambda\,\mathbf q_n$ with scale factor $\lambda=300$.
@@ -475,16 +532,18 @@ each rod force is a sine wave in the load angle $\alpha$.}
 
 The whole sweep rests on two matrices. The \emph{flexibility matrix} $K_{ff}^{-1}$ gives the
 displacement of $A$ per unit load; the \emph{influence matrix} $[C]$ gives the rod forces per unit load:
-\[
+\begin{equation}
 K_{ff}^{-1}=\begin{bmatrix}0.0279&0\\0&0.0673\end{bmatrix}\unit{mm/kN},\qquad
 \begin{Bmatrix}N_1\\N_2\\N_3\end{Bmatrix}
 =\underbrace{\begin{bmatrix}0.293&0.707\\0.586&0\\0.293&-0.707\end{bmatrix}}_{[C]}
 \begin{Bmatrix}P\cos\alpha\\P\sin\alpha\end{Bmatrix}
-\]
+\end{equation}
 The columns of $[C]$ are the coefficients $a_i$ and $b_i$ in Table~\ref{tab:sweep}.
 
 \begin{table}[H]
 \centering\small
+\caption{Coefficients and design values ($\theta=45^\circ$).\label{tab:sweep} If the load can point any way,
+size each rod for its peak, in tension and in compression.}
 \begin{tabular}{@{}lccccc@{}}
 \toprule
 Rod & $a_i$ & $b_i$ & $N$ at $\alpha=30^\circ$ & Peak $|N|$ & Peak tension at \\
@@ -494,8 +553,6 @@ Rod & $a_i$ & $b_i$ & $N$ at $\alpha=30^\circ$ & Peak $|N|$ & Peak tension at \\
 3 & $0.293$ & $-0.707$ & $-0.999\unit{kN}$ & $7.65\unit{kN}$ & $292.5^\circ$ \\
 \bottomrule
 \end{tabular}
-\caption{Coefficients and design values ($\theta=45^\circ$).\label{tab:sweep} If the load can point any way,
-size each rod for its peak, in tension and in compression.}
 \end{table}
 
 \begin{figure}[H]
@@ -509,24 +566,33 @@ size each rod for its peak, in tension and in compression.}
 % ==================================================================
 \section{The GUI}
 
+\keyidea{\code{truss\_gui.py} runs the same steps live: every change of the truss or its data
+solves it again and redraws the results.}
+
 \begin{itemize}
-\item \code{solve(L, theta, E, S, P, alpha)} runs Steps 1--8 every time a slider moves.
+\item The GUI opens on this truss, with sliders for $L$, $\theta$, $E$, $S$, $P$ and $\alpha$.
+  \code{solve(L, theta, E, S, P, alpha)} runs Steps 1--8 every time a slider moves.
 \item The right-hand plot uses superposition: one solve for a unit load along $X$ and along $Y$,
   then every angle is a mix of the two (one $2\times2$ solve instead of 361).
+\item The GUI is also a truss editor: nodes can be dragged, added and deleted, rods added and
+  deleted, and each node given a support and a load. Trusses are saved as JSON files. The method
+  for a truss of any shape is described in the second report, \emph{Stiffness Method for a Truss
+  of Any Shape}.
 \end{itemize}
 
 For any $\theta$ the solution has a closed form, which explains what the sliders show:
-\[
+\begin{equation}
 u_A=\frac{F_xL}{ES(1+2\cos^3\theta)},\quad
 v_A=\frac{F_yL}{2ES\cos\theta\sin^2\theta},
-\]
-\[
+\end{equation}
+\begin{equation}
 N_2=\frac{F_x}{1+2\cos^3\theta},\quad
 N_{1,3}=\frac{F_x\cos^2\theta}{1+2\cos^3\theta}\pm\frac{F_y}{2\sin\theta}
-\]
+\end{equation}
 
 \begin{table}[H]
 \centering\small
+\caption{Effect of each GUI slider.}
 \begin{tabularx}{\linewidth}{@{}lYY@{}}
 \toprule
 Slider & Displacements & Rod forces \\
@@ -538,7 +604,29 @@ $P$ & proportional to $P$ & proportional to $P$ \\
 $\alpha$ & mix of the $X$ and $Y$ responses & follow the sine waves of Figure~\ref{fig:sweep} \\
 \bottomrule
 \end{tabularx}
-\caption{Effect of each GUI slider.}
 \end{table}
+
+% ==================================================================
+\section{Conclusion}
+
+\begin{itemize}
+\item Under $P=10\unit{kN}$ at $\alpha=30^\circ$, node $A$ moves $0.242\unit{mm}$ down and
+  $0.337\unit{mm}$ right, $0.414\unit{mm}$ in all.
+\item Rods 1 and 2 are in tension ($6.07$ and $5.07\unit{kN}$); rod 3 is in slight compression
+  ($-0.999\unit{kN}$). The largest stress is $60.7\unit{MPa}$, a quarter of the yield stress.
+\item The truss is $2.4$ times less stiff sideways than vertically, because rod 2 gives no
+  stiffness along $Y$.
+\item If the load can point any way, rods 1 and 3 must carry $7.65\unit{kN}$ in tension and in
+  compression, and rod 2 $5.86\unit{kN}$.
+\item Buckling, not yield, limits the design: rods of $1\unit{cm^2}$ need a tubular section, such as
+  a $30\times1.1\unit{mm}$ tube, to carry these compressions.
+\end{itemize}
+
+\begin{thebibliography}{9}
+\bibitem{logan} D.~L. Logan, \emph{A First Course in the Finite Element Method}, 6th ed.,
+  Cengage Learning, 2017. Chapter~3: the bar element and plane trusses.
+\bibitem{timoshenko} S.~P. Timoshenko and J.~M. Gere, \emph{Theory of Elastic Stability},
+  2nd ed., McGraw-Hill, 1961. Euler buckling of pin-ended columns.
+\end{thebibliography}
 
 \end{document}
