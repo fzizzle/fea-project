@@ -6,13 +6,44 @@
 \usepackage{microtype}
 \usepackage{amsmath,amssymb,mathtools}
 \usepackage{enumitem}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
 \usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,patterns,backgrounds,calc,decorations.pathreplacing,positioning}
 \usepackage{titlesec}
 \usepackage[colorlinks=true,linkcolor=accent,urlcolor=accent]{hyperref}
 
+\definecolor{ground}{HTML}{F7F8FB}
 \definecolor{ink}{HTML}{2B3040}
 \definecolor{soft}{HTML}{5C6579}
+\definecolor{edge}{HTML}{525B71}
+\definecolor{fillc}{HTML}{D4D9E4}
+\definecolor{fillmove}{HTML}{B7BFD0}
 \definecolor{accent}{HTML}{3F7EE8}
+\definecolor{accenttint}{HTML}{CFE1FB}
+\definecolor{hot}{HTML}{C2548A}
+\definecolor{hottint}{HTML}{F2CDDF}
+\definecolor{result}{HTML}{2F9466}
+\definecolor{resulttint}{HTML}{CFEADB}
+
+% Same figure styles as the reports: rod 1 blue solid, rod 2 pink dashed, rod 3 green dash-dot
+\tikzset{
+  fig/.style={background rectangle/.style={fill=ground,rounded corners=3pt},
+              show background rectangle, inner frame sep=8pt},
+  rodone/.style={draw=accent, line width=2.2pt},
+  rodtwo/.style={draw=hot, line width=2.2pt, dash pattern=on 7pt off 3pt},
+  rodthree/.style={draw=result, line width=2.2pt, dash pattern=on 7pt off 2.5pt on 1.5pt off 2.5pt},
+  tag/.style={circle, draw=#1, fill=white, line width=0.9pt, inner sep=1.2pt,
+              font=\sffamily\bfseries\small, text=#1},
+  pin/.style={circle, draw=edge, fill=white, line width=0.9pt, inner sep=0pt, minimum size=6pt},
+  node A/.style={circle, draw=edge, fill=fillmove, line width=0.9pt, inner sep=0pt, minimum size=8pt},
+  force/.style={-{Stealth[length=7pt,width=5pt]}, line width=1.4pt},
+  dim/.style={{Stealth[length=4pt]}-{Stealth[length=4pt]}, draw=soft, line width=0.5pt},
+  ext/.style={draw=soft, line width=0.4pt},
+  lbl/.style={font=\sffamily\small, text=ink},
+  note/.style={font=\sffamily\footnotesize, text=soft},
+}
 
 \titleformat{\section}{\large\bfseries\color{ink}}{\thesection}{0.8em}{}
 \titlespacing*{\section}{0pt}{12pt}{3pt}
@@ -56,6 +87,37 @@
   compatibility and Hooke's law, so it solves determinate and indeterminate trusses with the same steps.
 \end{itemize}
 
+\begin{figure}[H]
+\centering
+\input{figures/truss.tex}
+\caption{The three-rod truss: node $A$ hangs on rods 1 ($AB$), 2 ($AC$) and 3 ($AD$) and carries
+the load $P$ at angle $\alpha$. Axes: $X$ down, $Y$ right.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[fig,
+  box/.style={draw=edge, fill=white, rounded corners=2pt, line width=0.7pt, text width=20.5mm,
+              minimum height=12mm, align=center, font=\footnotesize},
+  arr/.style={-{Stealth[length=5pt,width=4pt]}, draw=edge, line width=0.9pt},
+  stp/.style={font=\sffamily\scriptsize, text=soft}]
+\node[box] (b1) {\textsf{Model}\\[1pt] nodes, rods};
+\node[box, right=3.5mm of b1] (b2) {\textsf{Geometry}\\[1pt] $L_e$, $c$, $s$};
+\node[box, right=3.5mm of b2] (b3) {\textsf{Element}\\[1pt] $[K_e]$, $4\times4$};
+\node[box, right=3.5mm of b3] (b4) {\textsf{Assembly}\\[1pt] $K\mathrel{+}=[K_e]$};
+\node[box, right=3.5mm of b4] (b5) {\textsf{Reduce, solve}\\[1pt] $K_{ff}\,\mathbf q_f=\mathbf F_f$};
+\node[box, right=3.5mm of b5, fill=accenttint!55] (b6) {\textsf{Recover}\\[1pt] $\mathbf R$, $\delta$, $N$, $\sigma$};
+\foreach \a/\b in {b1/b2, b2/b3, b3/b4, b4/b5, b5/b6} \draw[arr] (\a) -- (\b);
+\node[stp, below=1.5mm of b1] {Steps 0--1};
+\node[stp, below=1.5mm of b2] {Step 2};
+\node[stp, below=1.5mm of b3] {Step 3};
+\node[stp, below=1.5mm of b4] {Step 4};
+\node[stp, below=1.5mm of b5] {Steps 5--6};
+\node[stp, below=1.5mm of b6] {Steps 7--8};
+\end{tikzpicture}
+\caption{The chain of steps. Each box uses only what the boxes before it produced.}
+\end{figure}
+
 % ==================================================================
 \section{Geometry of a rod \step{Step 2}}
 
@@ -72,6 +134,13 @@
   \item but $B$ would change sign, and so would $\delta$ and $N$: tension would come out as compression.
   \end{itemize}
 \end{itemize}
+
+\begin{figure}[H]
+\centering
+\input{figures/rod.tex}
+\caption{One bar element: its angle $\varphi$ from $+X$, the unit vector $\mathbf e$ from $a$ to $b$,
+the positive directions of its four DOFs, and its elongation $\delta=\mathbf e\cdot\Delta$.}
+\end{figure}
 
 % ==================================================================
 \section{Element stiffness matrix \step{Step 3}}
@@ -127,6 +196,17 @@
   \item $K_{ij}=-k_e$ if rod $e$ joins nodes $i$ and $j$, and $0$ otherwise.
   \end{itemize}
   So $K$ shows how the truss is connected, and in a large truss most of $K$ is zero.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\input{figures/assembly.tex}
+\caption{Where each element matrix lands in the $8\times8$ matrix $K$. A node's own block ($AA$)
+collects every rod at that node ($\Sigma$); the block of two nodes holds only the rod that joins
+them; blocks of unjoined nodes stay zero.}
+\end{figure}
+
+\begin{itemize}
 \item $K$ is symmetric.
 \item Before supports are applied, $K$ is singular: a plane truss can translate along $X$, translate
   along $Y$ and rotate without stretching any rod, so $K$ has at least three zero eigenvalues.
@@ -164,6 +244,13 @@
 \item A zero eigenvalue of $K_{ff}$ means a mechanism. Its eigenvector is a movement that stretches
   no rod.
 \end{itemize}
+
+\begin{figure}[H]
+\centering
+\input{figures/reduction.tex}
+\caption{Reducing $K$: solve the free block $K_{ff}$, cross out the supported columns (they multiply
+$\mathbf q_s=\mathbf 0$), and keep $K_{sf}$ to compute the reactions after solving.}
+\end{figure}
 
 % ==================================================================
 \section{Solution \step{Step 6}}
@@ -220,6 +307,13 @@
   functions are linear, so the displacement varies linearly along the rod.
 \end{itemize}
 
+\begin{figure}[H]
+\centering
+\input{figures/deformed.tex}
+\caption{Undeformed (dotted) and deformed truss, displacements $\times300$. Rods 1 and 2 lengthen
+($N>0$); rod 3 shortens ($N<0$).}
+\end{figure}
+
 % ==================================================================
 \section{Load-direction sweep \step{Step 10}}
 
@@ -248,5 +342,12 @@
 \item The whole sweep needs at most three solves with the same $K_{ff}$: $\mathbf q_X$, $\mathbf q_Y$,
   and the other loads. The number of angles plotted does not change this.
 \end{itemize}
+
+\begin{figure}[H]
+\centering
+\input{figures/sweep.tex}
+\caption{Rod forces as the load turns ($P=10\unit{kN}$). Each curve is a sine wave
+$P\,(a_i\cos\alpha+b_i\sin\alpha)$; the dashed line marks $\alpha=30^\circ$.}
+\end{figure}
 
 \end{document}
