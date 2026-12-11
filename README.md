@@ -95,9 +95,13 @@ versions they share that one copy.
 ### Python on Windows
 
 Open **PowerShell** (Start menu → type "PowerShell"), paste the whole block below and press Enter.
-It installs [uv](https://docs.astral.sh/uv/) if needed, downloads the project to
-`%USERPROFILE%\fea-project`, installs Python and the dependencies, and opens the editor.
+It installs [uv](https://docs.astral.sh/uv/) if needed, downloads the latest version of the project
+to `%USERPROFILE%\fea-project`, installs Python and the dependencies, and opens the editor.
 You don't need Python or Git installed beforehand.
+
+The block downloads the project every time you paste it, so pasting it again later updates your
+copy and opens the latest editor. The download replaces the project's own files and keeps files
+you added, such as saved trusses.
 
 ```powershell
 # 1. Install uv (it manages Python and the packages) if it is not already installed
@@ -106,15 +110,17 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     $env:Path = "$env:USERPROFILE\.local\bin;$env:Path"    # use uv in this window straight away
 }
 
-# 2. Download the project (skipped if the folder already exists)
+# 2. Download the latest version and copy it over the project folder
+$ProgressPreference = "SilentlyContinue"    # the progress bar slows the download down a lot
 $project = "$env:USERPROFILE\fea-project"
-if (-not (Test-Path $project)) {
-    $zip = "$env:TEMP\fea-project.zip"
-    Invoke-WebRequest "https://github.com/fzizzle/fea-project/archive/refs/heads/main.zip" -OutFile $zip
-    Expand-Archive $zip -DestinationPath $env:TEMP -Force
-    Move-Item "$env:TEMP\fea-project-main" $project
-    Remove-Item $zip
-}
+$zip = "$env:TEMP\fea-project.zip"
+$unpacked = "$env:TEMP\fea-project-main"
+Invoke-WebRequest "https://github.com/fzizzle/fea-project/archive/refs/heads/main.zip" -OutFile $zip
+Remove-Item $unpacked -Recurse -Force -ErrorAction SilentlyContinue
+Expand-Archive $zip -DestinationPath $env:TEMP -Force
+New-Item $project -ItemType Directory -Force | Out-Null
+Copy-Item "$unpacked\*" $project -Recurse -Force
+Remove-Item $zip, $unpacked -Recurse -Force
 
 # 3. Install Python 3.13 and the dependencies, then start the editor
 Set-Location $project
@@ -122,14 +128,16 @@ uv sync
 uv run python truss_gui.py
 ```
 
-To open the editor again later:
+To open the editor again without downloading anything:
 
 ```powershell
 cd $env:USERPROFILE\fea-project
 uv run python truss_gui.py
 ```
 
-If you have Git, you can replace step 2 with `git clone https://github.com/fzizzle/fea-project.git $env:USERPROFILE\fea-project`.
+If you have Git, you can replace step 2 with
+`git clone https://github.com/fzizzle/fea-project.git $env:USERPROFILE\fea-project` the first time,
+and with `git -C $env:USERPROFILE\fea-project pull` after that.
 
 ### Python on macOS and Linux
 
@@ -195,28 +203,13 @@ You can also open `fea-project/matlab` in MATLAB's Current Folder browser and ty
 
 ### Update to the latest version
 
-Running the Windows or MATLAB install block again keeps your old copy, because both skip the
-download when the folder already exists. To get the latest version, use the blocks below instead.
-They download `main` again and copy it over your folder: the project's own files are replaced,
-and files you added (such as saved trusses) are kept. Each one refreshes the whole folder, so it updates both versions at once.
+The Python install blocks download `main` every time, so to update the Python version you paste
+its install block again. Each download copies `main` over your folder: the project's own files are
+replaced, and files you added (such as saved trusses) are kept. Because the whole folder is
+refreshed, one update covers both versions.
 
-**Python on Windows.** Paste this into PowerShell:
-
-```powershell
-$project = "$env:USERPROFILE\fea-project"
-$zip = "$env:TEMP\fea-project.zip"
-Invoke-WebRequest "https://github.com/fzizzle/fea-project/archive/refs/heads/main.zip" -OutFile $zip
-Remove-Item "$env:TEMP\fea-project-main" -Recurse -Force -ErrorAction SilentlyContinue
-Expand-Archive $zip -DestinationPath $env:TEMP -Force
-Copy-Item "$env:TEMP\fea-project-main\*" $project -Recurse -Force
-Remove-Item $zip, "$env:TEMP\fea-project-main" -Recurse -Force
-Set-Location $project
-uv sync
-uv run python truss_gui.py
-```
-
-**Python on macOS and Linux.** Paste the install block again: its `curl` line copies `main` over
-your folder in the same way.
+The MATLAB install block is different: it skips the download when the folder already exists, so
+running it again keeps your old copy. To update the MATLAB version, use the block below instead.
 
 **MATLAB.** Close the editor window, so that MATLAB can load the new version of it, then paste this
 into the Command Window:
